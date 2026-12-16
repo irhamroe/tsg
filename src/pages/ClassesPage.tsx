@@ -261,9 +261,7 @@ export function ClassesPage() {
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
                   >
                     <option value="pemula">Pemula</option>
-                    <option value="reguler">Reguler</option>
                     <option value="prestasi">Prestasi</option>
-                    <option value="privat">Privat</option>
                   </select>
                 </div>
               </div>

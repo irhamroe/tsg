@@ -106,8 +106,7 @@ export function SchedulesPage({ user }: { user: User }) {
             Manajemen Jadwal Pembelajaran
           </h1>
           <p className="text-sm text-slate-500">
-            Jadwal latihan terpisah untuk kelas Pemula (3x/minggu), Reguler,
-            Prestasi, dan Privat.
+            Jadwal latihan terpisah untuk Kelas Pemula dan Kelas Prestasi.
           </p>
         </div>
         {isAdmin && (
@@ -138,10 +137,8 @@ export function SchedulesPage({ user }: { user: User }) {
       <div className="flex flex-wrap gap-2">
         {[
           ["all", "Semua Kelas"],
-          ["pemula", "Kelas Pemula (3x/minggu)"],
-          ["reguler", "Kelas Reguler"],
+          ["pemula", "Kelas Pemula"],
           ["prestasi", "Kelas Prestasi"],
-          ["privat", "Kelas Privat"],
         ].map(([val, label]) => (
           <button
             key={val}

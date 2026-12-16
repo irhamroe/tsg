@@ -368,17 +368,6 @@ function seedIfEmpty(db: DatabaseSync): void {
         50000
       ).lastInsertRowid
     );
-    const cReguler = Number(
-      insertClass.run(
-        "Reguler",
-        "reguler",
-        "Penguasaan 4 gaya dasar (bebas, punggung, dada, kupu-kupu) serta daya tahan tubuh.",
-        "Menyesuaikan jadwal kolam latihan",
-        3,
-        350000,
-        75000
-      ).lastInsertRowid
-    );
     const cPrestasi = Number(
       insertClass.run(
         "Prestasi",
@@ -388,17 +377,6 @@ function seedIfEmpty(db: DatabaseSync): void {
         6,
         500000,
         100000
-      ).lastInsertRowid
-    );
-    const cPrivat = Number(
-      insertClass.run(
-        "Privat",
-        "privat",
-        "Latihan intensif 1-on-1 atau kelompok kecil dengan jadwal fleksibel sesuai kebutuhan siswa.",
-        "Sabtu & Minggu — Jadwal Fleksibel",
-        2,
-        800000,
-        150000
       ).lastInsertRowid
     );
 
@@ -428,8 +406,8 @@ function seedIfEmpty(db: DatabaseSync): void {
         "PLT-003",
         "Andi Pratama",
         "081234567803",
-        "Kelas Reguler & Teknik Gaya Dada",
-        cReguler
+        "Kelas Pemula & Teknik Gaya Dada",
+        cPemula
       ).lastInsertRowid
     );
 
@@ -461,12 +439,12 @@ function seedIfEmpty(db: DatabaseSync): void {
     > = [
       ["TSG-2026-001", "Raka Mahendra", "L", "2015-04-12", "Hendra Wijaya", "081311223301", cPrestasi, 500000, "Prestasi Junior", "aktif"],
       ["TSG-2026-002", "Nabila Putri Azzahra", "P", "2016-08-21", "Ratna Dewi", "081311223302", cPrestasi, 500000, "Prestasi Junior", "aktif"],
-      ["TSG-2026-003", "Dimas Aditya", "L", "2017-01-15", "Agus Salim", "081311223303", cReguler, 350000, "Reguler 2", "aktif"],
-      ["TSG-2026-004", "Kayla Ramadhani", "P", "2017-09-03", "Siti Aminah", "081311223304", cReguler, 350000, "Reguler 1", "aktif"],
+      ["TSG-2026-003", "Dimas Aditya", "L", "2017-01-15", "Agus Salim", "081311223303", cPemula, 250000, "Pemula 3", "aktif"],
+      ["TSG-2026-004", "Kayla Ramadhani", "P", "2017-09-03", "Siti Aminah", "081311223304", cPemula, 250000, "Pemula 2", "aktif"],
       ["TSG-2026-005", "Fajar Nugroho", "L", "2018-05-19", "Bambang Nugroho", "081311223305", cPemula, 250000, "Pemula 3", "aktif"],
       ["TSG-2026-006", "Alya Kartika", "P", "2019-02-11", "Dian Permata", "081311223306", cPemula, 250000, "Pemula 1", "aktif"],
       ["TSG-2026-007", "Zidan Alfarizi", "L", "2018-11-28", "Rizky Fauzan", "081311223307", cPemula, 250000, "Pemula 2", "cuti"],
-      ["TSG-2026-008", "Clarissa Tan", "P", "2014-07-07", "Melani Tan", "081311223308", cPrivat, 800000, "Privat Intensif", "aktif"],
+      ["TSG-2026-008", "Clarissa Tan", "P", "2014-07-07", "Melani Tan", "081311223308", cPrestasi, 500000, "Prestasi Senior", "aktif"],
     ];
 
     const today = getTodayStr();
@@ -627,7 +605,7 @@ function seedExtendedModules(db: DatabaseSync): void {
       email: "admin@tirtasanigemilang.id",
       instagram: "@tirtasanigemilang.swim",
       announcement_banner:
-        "Pendaftaran Siswa Baru Periode 2026/2027 Dibuka! Tersedia Kelas Pemula, Reguler, Prestasi & Privat.",
+        "Pendaftaran Siswa Baru Periode 2026/2027 Dibuka! Tersedia Kelas Pemula & Kelas Prestasi.",
     };
     const stmt = db.prepare(
       "INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)"
@@ -831,6 +809,50 @@ function seedExtendedModules(db: DatabaseSync): void {
     } catch (err) {
       db.exec("ROLLBACK");
       throw err;
+    }
+  }
+
+  // 4b. Keep only 2 classes: Pemula & Prestasi (one-time migration for existing DBs)
+  const twoClassesMigrated = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'classes_two_only_v1'")
+    .get() as { value: string } | undefined;
+
+  if (!twoClassesMigrated) {
+    const pemulaRow = db
+      .prepare("SELECT id FROM classes WHERE LOWER(name) LIKE '%pemula%' LIMIT 1")
+      .get() as { id: number } | undefined;
+    const prestasiRow = db
+      .prepare("SELECT id FROM classes WHERE LOWER(name) LIKE '%prestasi%' LIMIT 1")
+      .get() as { id: number } | undefined;
+
+    if (pemulaRow && prestasiRow) {
+      db.exec("BEGIN");
+      try {
+        const keepIds = `${pemulaRow.id},${prestasiRow.id}`;
+        db.exec(`UPDATE students SET class_id = ${pemulaRow.id} WHERE class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE coaches SET assigned_class_id = ${pemulaRow.id} WHERE assigned_class_id IS NOT NULL AND assigned_class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE student_attendance SET class_id = ${pemulaRow.id} WHERE class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE coach_attendance SET class_id = ${pemulaRow.id} WHERE class_id IS NOT NULL AND class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE spp_payments SET class_id = ${pemulaRow.id} WHERE class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE student_reports SET class_id = ${pemulaRow.id} WHERE class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE student_class_history SET from_class_id = ${pemulaRow.id} WHERE from_class_id IS NOT NULL AND from_class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE student_class_history SET to_class_id = ${pemulaRow.id} WHERE to_class_id NOT IN (${keepIds});`);
+        db.exec(`UPDATE registrations SET desired_class_id = ${pemulaRow.id} WHERE desired_class_id IS NOT NULL AND desired_class_id NOT IN (${keepIds});`);
+        db.exec(`DELETE FROM schedules WHERE class_id NOT IN (${keepIds});`);
+        db.exec(`DELETE FROM classes WHERE id NOT IN (${keepIds});`);
+        db.prepare(
+          `UPDATE site_settings
+           SET value = 'Pendaftaran Siswa Baru Periode 2026/2027 Dibuka! Tersedia Kelas Pemula & Kelas Prestasi.'
+           WHERE key = 'announcement_banner' AND value LIKE '%Reguler%'`
+        ).run();
+        db.prepare(
+          "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('classes_two_only_v1', '1')"
+        ).run();
+        db.exec("COMMIT");
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
     }
   }
 

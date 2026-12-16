@@ -51,7 +51,7 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     const pub = await request("GET", "/api/public/site");
     assert.equal(pub.status, 200);
     assert.ok(pub.data.settings.club_name.includes("Tirta Sani Gemilang"));
-    assert.ok(pub.data.classes.length >= 4);
+    assert.equal(pub.data.classes.length, 2);
     assert.ok(pub.data.schedules.length >= 3);
     assert.ok(pub.data.gallery.length >= 1);
   });

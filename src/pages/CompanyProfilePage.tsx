@@ -270,7 +270,7 @@ export function CompanyProfilePage() {
                         TIRTA SANI GEMILANG
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Kelas Pemula • Reguler • Prestasi • Privat
+                        Kelas Pemula • Kelas Prestasi
                       </p>
                     </div>
                   </div>
@@ -415,7 +415,7 @@ export function CompanyProfilePage() {
             </p>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
             {data.classes.map((cls, idx) => {
               const theme = programColors[idx % programColors.length];
               return (
@@ -728,8 +728,8 @@ export function CompanyProfilePage() {
               Siap Bergabung Bersama Tirta Sani Gemilang?
             </h2>
             <p className="mt-2 text-sm text-sky-100">
-              Konsultasikan pilihan kelas Pemula, Reguler, Prestasi, atau Privat
-              untuk putra-putri Anda bersama admin kami hari ini.
+              Konsultasikan pilihan Kelas Pemula atau Kelas Prestasi untuk
+              putra-putri Anda bersama admin kami hari ini.
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">

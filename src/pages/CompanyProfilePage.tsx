@@ -8,7 +8,6 @@ import {
   Droplets,
   Instagram,
   LineChart,
-  LogIn,
   Mail,
   MapPin,
   Menu,
@@ -17,7 +16,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
-  Users,
   X,
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
@@ -29,17 +27,9 @@ import {
   formatSwimTime,
   normalizeWaPhone,
 } from "../lib/format";
-import type { NewsItem, PublicSiteData, User } from "../types";
+import type { NewsItem, PublicSiteData } from "../types";
 
-interface CompanyProfilePageProps {
-  user: User | null;
-  onOpenPortal: () => void;
-}
-
-export function CompanyProfilePage({
-  user,
-  onOpenPortal,
-}: CompanyProfilePageProps) {
+export function CompanyProfilePage() {
   const [data, setData] = useState<PublicSiteData | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -161,18 +151,10 @@ export function CompanyProfilePage({
           <div className="flex items-center gap-2">
             <a
               href="#pendaftaran"
-              className="hidden items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-900 shadow-xs hover:bg-amber-300 transition sm:inline-flex"
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-900 shadow-xs hover:bg-amber-300 transition"
             >
               Daftar Sekarang
             </a>
-            <button
-              type="button"
-              onClick={onOpenPortal}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#153c78] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0097b2] transition cursor-pointer"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              {user ? "Dashboard" : "Masuk Admin / Portal"}
-            </button>
             <button
               type="button"
               onClick={() => setMobileMenu((v) => !v)}
@@ -288,17 +270,16 @@ export function CompanyProfilePage({
                         TIRTA SANI GEMILANG
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Absensi • Rapor Digital • Grafik Atlet
+                        Kelas Pemula • Reguler • Prestasi • Privat
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onOpenPortal}
-                    className="rounded-full bg-sky-100 px-3 py-1.5 text-xs font-bold text-[#153c78] hover:bg-sky-200 cursor-pointer"
+                  <a
+                    href="#pendaftaran"
+                    className="rounded-full bg-sky-100 px-3 py-1.5 text-xs font-bold text-[#153c78] hover:bg-sky-200"
                   >
-                    Portal →
-                  </button>
+                    Daftar →
+                  </a>
                 </div>
               </div>
             </div>
@@ -761,14 +742,13 @@ export function CompanyProfilePage({
               <MessageCircle className="h-4.5 w-4.5" />
               Chat WhatsApp Admin
             </a>
-            <button
-              type="button"
-              onClick={onOpenPortal}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
+            <a
+              href="#pendaftaran"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20 transition"
             >
-              <Users className="h-4 w-4" />
-              Portal Orang Tua / Admin
-            </button>
+              Isi Formulir Pendaftaran
+              <ArrowRight className="h-4 w-4" />
+            </a>
           </div>
         </div>
       </section>
@@ -825,14 +805,13 @@ export function CompanyProfilePage({
                 <MessageCircle className="h-4 w-4" />
                 Hubungi WhatsApp
               </a>
-              <button
-                type="button"
-                onClick={onOpenPortal}
-                className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 px-5 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/10 cursor-pointer"
+              <a
+                href="#pendaftaran"
+                className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 px-5 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/10"
               >
-                <LogIn className="h-4 w-4" />
-                Masuk Halaman Admin / Portal
-              </button>
+                <ArrowRight className="h-4 w-4" />
+                Formulir Pendaftaran
+              </a>
             </div>
           </div>
 

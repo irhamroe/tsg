@@ -21,19 +21,55 @@ import { ParentPortalPage } from "./pages/ParentPortalPage";
 
 type AppView = "website" | "login" | "portal";
 
+const PORTAL_PATHS = new Set(["/portal", "/admin", "/login"]);
+
+function isPortalPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  return PORTAL_PATHS.has(clean.toLowerCase());
+}
+
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [view, setView] = useState<AppView>("website");
+  const [view, setView] = useState<AppView>(() =>
+    isPortalPath(window.location.pathname) ? "login" : "website"
+  );
   const [page, setPage] = useState<NavPage>("dashboard");
+
+  function navigateView(nextView: AppView, urlPath?: string) {
+    setView(nextView);
+    if (urlPath && window.location.pathname !== urlPath) {
+      window.history.pushState({}, "", urlPath);
+    }
+  }
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (isPortalPath(window.location.pathname)) {
+        setView(user ? "portal" : "login");
+      } else {
+        setView("website");
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [user]);
 
   useEffect(() => {
     apiFetch<{ user: User }>("/api/auth/me")
       .then((res) => {
         setUser(res.user);
         if (res.user.role === "parent") setPage("parent-portal");
+        if (isPortalPath(window.location.pathname)) {
+          setView("portal");
+        }
       })
-      .catch(() => setUser(null))
+      .catch(() => {
+        setUser(null);
+        if (isPortalPath(window.location.pathname)) {
+          setView("login");
+        }
+      })
       .finally(() => setCheckingAuth(false));
   }, []);
 
@@ -41,7 +77,7 @@ export function App() {
     await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
     setPage("dashboard");
-    setView("website");
+    navigateView("login", "/portal");
   }
 
   if (checkingAuth) {
@@ -57,34 +93,22 @@ export function App() {
     );
   }
 
-  // 1. Public Company Profile Website
+  // 1. Public Company Profile Website (tanpa tombol login/portal)
   if (view === "website") {
-    return (
-      <CompanyProfilePage
-        user={user}
-        onOpenPortal={() => {
-          if (user) {
-            setPage(user.role === "parent" ? "parent-portal" : "dashboard");
-            setView("portal");
-          } else {
-            setView("login");
-          }
-        }}
-      />
-    );
+    return <CompanyProfilePage />;
   }
 
-  // 2. Login Page
+  // 2. Login Page (/portal, /admin, atau /login)
   if (view === "login" || !user) {
     return (
       <LoginPage
-        onBackToWebsite={() => setView("website")}
+        onBackToWebsite={() => navigateView("website", "/")}
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
           setPage(
             loggedInUser.role === "parent" ? "parent-portal" : "dashboard"
           );
-          setView("portal");
+          navigateView("portal", "/portal");
         }}
       />
     );
@@ -112,7 +136,7 @@ export function App() {
       user={user}
       activePage={safePage}
       onNavigate={setPage}
-      onViewWebsite={() => setView("website")}
+      onViewWebsite={() => navigateView("website", "/")}
       onLogout={handleLogout}
     >
       {safePage === "parent-portal" && <ParentPortalPage />}
@@ -120,13 +144,15 @@ export function App() {
         <DashboardPage user={user} onNavigate={setPage} />
       )}
       {safePage === "cms" && (
-        <CmsSettingsPage onPreviewWebsite={() => setView("website")} />
+        <CmsSettingsPage onPreviewWebsite={() => navigateView("website", "/")} />
       )}
       {safePage === "news" && (
-        <NewsAdminPage onPreviewWebsite={() => setView("website")} />
+        <NewsAdminPage onPreviewWebsite={() => navigateView("website", "/")} />
       )}
       {safePage === "registrations" && (
-        <RegistrationsAdminPage onPreviewWebsite={() => setView("website")} />
+        <RegistrationsAdminPage
+          onPreviewWebsite={() => navigateView("website", "/")}
+        />
       )}
       {safePage === "schedules" && <SchedulesPage user={user} />}
       {safePage === "student-attendance" && <StudentAttendancePage />}

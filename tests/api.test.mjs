@@ -1,0 +1,307 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tsg-test-v2-"));
+process.env.TSG_DB_PATH = path.join(tmpDir, "test.db");
+process.env.TSG_DISABLE_CUTOFF = "1";
+
+const { createApp } = await import("../dist-server/index.js");
+const { closeDb } = await import("../dist-server/db.js");
+
+let server;
+let baseUrl = "";
+let adminToken = "";
+let coachToken = "";
+let parentToken = "";
+
+async function request(method, pathname, body, token) {
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  return { status: res.status, data };
+}
+
+before(async () => {
+  const app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, () => resolve());
+  });
+  const addr = server.address();
+  baseUrl = `http://127.0.0.1:${addr.port}`;
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  closeDb();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe("Tirta Sani Gemilang v2 Full Platform API", () => {
+  it("serves public company profile data without login", async () => {
+    const pub = await request("GET", "/api/public/site");
+    assert.equal(pub.status, 200);
+    assert.ok(pub.data.settings.club_name.includes("Tirta Sani Gemilang"));
+    assert.ok(pub.data.classes.length >= 4);
+    assert.ok(pub.data.schedules.length >= 3);
+    assert.ok(pub.data.gallery.length >= 1);
+  });
+
+  it("supports login for Admin, Pelatih, and Orang Tua", async () => {
+    const a = await request("POST", "/api/auth/login", {
+      username: "admin",
+      password: "admin123",
+    });
+    assert.equal(a.status, 200);
+    assert.equal(a.data.user.role, "admin");
+    adminToken = a.data.token;
+
+    const c = await request("POST", "/api/auth/login", {
+      username: "budi",
+      password: "pelatih123",
+    });
+    assert.equal(c.status, 200);
+    assert.equal(c.data.user.role, "coach");
+    coachToken = c.data.token;
+
+    const p = await request("POST", "/api/auth/login", {
+      username: "ortu_raka",
+      password: "ortu123",
+    });
+    assert.equal(p.status, 200);
+    assert.equal(p.data.user.role, "parent");
+    assert.ok(p.data.user.student_id > 0);
+    parentToken = p.data.token;
+  });
+
+  it("allows admin to edit CMS website content and reflects on public site", async () => {
+    const upd = await request(
+      "PUT",
+      "/api/cms/settings",
+      { hero_title: "Judul Baru Tirta Sani Gemilang 2026" },
+      adminToken
+    );
+    assert.equal(upd.status, 200);
+
+    const pub = await request("GET", "/api/public/site");
+    assert.equal(
+      pub.data.settings.hero_title,
+      "Judul Baru Tirta Sani Gemilang 2026"
+    );
+
+    // Admin adds a news article and verifies it appears on public site
+    const addNews = await request(
+      "POST",
+      "/api/cms/news",
+      {
+        title: "Pembukaan Kelas Baru Januari 2027",
+        category: "Pengumuman",
+        content: "Pendaftaran kelas pemula dan prestasi periode baru resmi dibuka.",
+      },
+      adminToken
+    );
+    assert.equal(addNews.status, 201);
+
+    const pubAfterNews = await request("GET", "/api/public/site");
+    assert.ok(
+      pubAfterNews.data.news.some(
+        (n) => n.title === "Pembukaan Kelas Baru Januari 2027"
+      )
+    );
+  });
+
+  it("handles student leave, leave charge SPP generation, and payment receipt", async () => {
+    const stuRes = await request("GET", "/api/students", null, adminToken);
+    const pemulaStu = stuRes.data.students.find((s) =>
+      s.class_name.toLowerCase().includes("pemula")
+    );
+    assert.ok(pemulaStu);
+
+    // Put student on leave
+    const leaveRes = await request(
+      "POST",
+      `/api/students/${pemulaStu.id}/leave`,
+      { start_month: "2027-02", end_month: "2027-02", reason: "Ujian" },
+      adminToken
+    );
+    assert.equal(leaveRes.status, 201);
+
+    // Generate SPP for 2027-02 -> student on leave should be billed leave_fee
+    const genRes = await request(
+      "POST",
+      "/api/spp/generate",
+      { billing_month: "2027-02" },
+      adminToken
+    );
+    assert.equal(genRes.status, 200);
+
+    const sppList = await request(
+      "GET",
+      "/api/spp?month=2027-02",
+      null,
+      adminToken
+    );
+    const leaveBill = sppList.data.payments.find(
+      (x) => x.student_id === pemulaStu.id
+    );
+    assert.ok(leaveBill);
+    assert.equal(leaveBill.bill_type, "cuti");
+    assert.equal(leaveBill.amount, pemulaStu.leave_fee);
+  });
+
+  it("requires documentation photo for coach attendance and allows coach reports & competitions", async () => {
+    const me = await request("GET", "/api/auth/me", null, coachToken);
+    const ownCoachId = me.data.user.coach_id;
+
+    // Missing photo should fail for coach
+    const noPhoto = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [{ coach_id: ownCoachId, status: "hadir" }],
+      },
+      coachToken
+    );
+    assert.equal(noPhoto.status, 400);
+
+    // With photo should succeed
+    const withPhoto = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [
+          {
+            coach_id: ownCoachId,
+            status: "hadir",
+            location: "Kolam 50m",
+            photo_data: "data:image/png;base64,iVBORw0KGgo=",
+            session_topic: "Sprint 50m",
+          },
+        ],
+      },
+      coachToken
+    );
+    assert.equal(withPhoto.status, 200);
+
+    // Coach creates report & competition
+    const stuRes = await request("GET", "/api/students", null, coachToken);
+    const sid = stuRes.data.students[0].id;
+
+    const repRes = await request(
+      "POST",
+      "/api/reports",
+      {
+        student_id: sid,
+        report_type: "kenaikan_level",
+        period: "Periode 2 / 2026",
+        test_date: "2026-12-12",
+        current_level: "Pemula 2",
+        target_level: "Pemula 3",
+        score_breathing: 88,
+        score_kick: 86,
+        score_stroke: 85,
+        score_endurance: 84,
+        score_discipline: 92,
+        result: "lulus",
+        coach_notes: "Sangat baik",
+      },
+      coachToken
+    );
+    assert.equal(repRes.status, 201);
+
+    const compRes = await request(
+      "POST",
+      "/api/competitions",
+      {
+        student_id: sid,
+        competition_name: "TSG Invitational",
+        competition_date: "2026-12-10",
+        stroke: "Gaya Bebas",
+        distance_m: 50,
+        pool_length_m: 25,
+        time_seconds: 32.9,
+        limit_seconds: 34.0,
+        placement: "Juara 1",
+      },
+      coachToken
+    );
+    assert.equal(compRes.status, 201);
+  });
+
+  it("scopes parent portal strictly to own child and blocks admin endpoints", async () => {
+    const overview = await request("GET", "/api/parent/overview", null, parentToken);
+    assert.equal(overview.status, 200);
+    assert.ok(overview.data.student.name);
+    assert.ok(Array.isArray(overview.data.schedules));
+    assert.ok(Array.isArray(overview.data.payments));
+    assert.ok(Array.isArray(overview.data.reports));
+    assert.ok(Array.isArray(overview.data.competitions));
+
+    // Parent cannot access SPP admin or CMS
+    const sppDeny = await request("GET", "/api/spp", null, parentToken);
+    assert.equal(sppDeny.status, 403);
+    const cmsDeny = await request("GET", "/api/cms/settings", null, parentToken);
+    assert.equal(cmsDeny.status, 403);
+  });
+
+  it("supports public registration form, admin settings, and conversion to student", async () => {
+    // Public submits registration form
+    const submit = await request("POST", "/api/public/registrations", {
+      full_name: "Arjuna Pratama",
+      nickname: "Juna",
+      gender: "L",
+      birth_place: "Malang",
+      birth_date: "2017-05-10",
+      address: "Jl. Mawar No. 12",
+      phone: "081200001111",
+      school_origin: "SDN 1 Malang",
+      school_grade: "Kelas 3 SD",
+      shirt_size: "M Anak",
+      parent_name: "Bapak Pratama",
+      parent_phone: "081233334444",
+    });
+    assert.equal(submit.status, 201);
+    assert.ok(submit.data.registration.reg_no.startsWith("REG-"));
+    const regId = submit.data.registration.id;
+
+    // Admin lists registrations and approves into active student
+    const list = await request("GET", "/api/registrations", null, adminToken);
+    assert.equal(list.status, 200);
+    assert.ok(list.data.registrations.some((r) => r.id === regId));
+
+    const approve = await request(
+      "POST",
+      `/api/registrations/${regId}/approve`,
+      { level_name: "Pemula 1" },
+      adminToken
+    );
+    assert.equal(approve.status, 200);
+    assert.ok(approve.data.nis.startsWith("TSG-"));
+
+    // Admin closes registration -> public submit should return 403
+    const closeSet = await request(
+      "PUT",
+      "/api/registrations/settings",
+      { registration_open: "0" },
+      adminToken
+    );
+    assert.equal(closeSet.status, 200);
+
+    const blocked = await request("POST", "/api/public/registrations", {
+      full_name: "Ditutup",
+      parent_name: "Wali",
+      parent_phone: "0812",
+    });
+    assert.equal(blocked.status, 403);
+  });
+});

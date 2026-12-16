@@ -1,0 +1,403 @@
+import { Router } from "express";
+import { requireAuth, requireRole } from "../auth.js";
+import { getDb } from "../db.js";
+
+const router = Router();
+
+function getSetting(key: string, fallback = ""): string {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT value FROM site_settings WHERE key = ?")
+    .get(key) as { value: string } | undefined;
+  return row ? row.value : fallback;
+}
+
+function generateNextRegNo(): string {
+  const db = getDb();
+  const now = new Date();
+  const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const prefix = `REG-${ym}-`;
+  const last = db
+    .prepare(
+      "SELECT reg_no FROM registrations WHERE reg_no LIKE ? ORDER BY id DESC LIMIT 1"
+    )
+    .get(`${prefix}%`) as { reg_no: string } | undefined;
+
+  let seq = 1;
+  if (last?.reg_no) {
+    const tail = Number(last.reg_no.slice(prefix.length));
+    if (Number.isFinite(tail)) seq = tail + 1;
+  }
+  return `${prefix}${String(seq).padStart(4, "0")}`;
+}
+
+function generateNextNis(): string {
+  const db = getDb();
+  const year = new Date().getFullYear();
+  const prefix = `TSG-${year}-`;
+  const last = db
+    .prepare("SELECT nis FROM students WHERE nis LIKE ? ORDER BY id DESC LIMIT 1")
+    .get(`${prefix}%`) as { nis: string } | undefined;
+
+  let nextSeq = 1;
+  if (last?.nis) {
+    const tail = Number(last.nis.slice(prefix.length));
+    if (Number.isFinite(tail)) nextSeq = tail + 1;
+  }
+  return `${prefix}${String(nextSeq).padStart(3, "0")}`;
+}
+
+// PUBLIC: Submit Formulir Pendaftaran (no auth required)
+router.post("/public/registrations", (req, res) => {
+  if (getSetting("registration_open", "1") !== "1") {
+    res.status(403).json({
+      error:
+        "Mohon maaf, pendaftaran online saat ini sedang ditutup. Silakan hubungi Admin melalui WhatsApp.",
+    });
+    return;
+  }
+
+  const {
+    full_name,
+    nickname,
+    gender,
+    birth_place,
+    birth_date,
+    address,
+    phone,
+    school_origin,
+    school_grade,
+    shirt_size,
+    desired_class_id,
+    parent_name,
+    parent_phone,
+  } = req.body as {
+    full_name?: string;
+    nickname?: string;
+    gender?: "L" | "P";
+    birth_place?: string;
+    birth_date?: string;
+    address?: string;
+    phone?: string;
+    school_origin?: string;
+    school_grade?: string;
+    shirt_size?: string;
+    desired_class_id?: number | null;
+    parent_name?: string;
+    parent_phone?: string;
+  };
+
+  if (!full_name?.trim() || !parent_name?.trim() || !parent_phone?.trim()) {
+    res.status(400).json({
+      error:
+        "Nama Lengkap peserta, Nama Ortu/Wali, dan No. Telp/WA Ortu/Wali wajib diisi.",
+    });
+    return;
+  }
+
+  const db = getDb();
+  const regNo = generateNextRegNo();
+  const finalGender = gender === "P" ? "P" : "L";
+
+  const info = db
+    .prepare(
+      `INSERT INTO registrations
+       (reg_no, full_name, nickname, gender, birth_place, birth_date, address, phone,
+        school_origin, school_grade, shirt_size, desired_class_id, parent_name, parent_phone, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
+    )
+    .run(
+      regNo,
+      full_name.trim(),
+      (nickname || "").trim(),
+      finalGender,
+      (birth_place || "").trim(),
+      (birth_date || "").trim(),
+      (address || "").trim(),
+      (phone || "").trim(),
+      (school_origin || "").trim(),
+      (school_grade || "").trim(),
+      (shirt_size || "").trim(),
+      desired_class_id ? Number(desired_class_id) : null,
+      parent_name.trim(),
+      parent_phone.trim()
+    );
+
+  const created = db
+    .prepare(
+      `SELECT r.*, c.name as desired_class_name
+       FROM registrations r
+       LEFT JOIN classes c ON c.id = r.desired_class_id
+       WHERE r.id = ?`
+    )
+    .get(Number(info.lastInsertRowid));
+
+  res.status(201).json({
+    registration: created,
+    message: getSetting(
+      "registration_success_message",
+      "Formulir pendaftaran berhasil dikirim."
+    ),
+  });
+});
+
+// ADMIN: List Registrations + Summary + Registration Settings
+router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
+  const { status, q } = req.query as { status?: string; q?: string };
+  const db = getDb();
+  const conditions: string[] = [];
+  const params: Array<string> = [];
+
+  if (status && status !== "all") {
+    conditions.push("r.status = ?");
+    params.push(status);
+  }
+  if (q?.trim()) {
+    conditions.push(
+      "(r.full_name LIKE ? OR r.nickname LIKE ? OR r.reg_no LIKE ? OR r.parent_name LIKE ? OR r.school_origin LIKE ?)"
+    );
+    const like = `%${q.trim()}%`;
+    params.push(like, like, like, like, like);
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const rows = db
+    .prepare(
+      `SELECT r.*, c.name as desired_class_name, s.nis as converted_nis
+       FROM registrations r
+       LEFT JOIN classes c ON c.id = r.desired_class_id
+       LEFT JOIN students s ON s.id = r.converted_student_id
+       ${where}
+       ORDER BY r.id DESC`
+    )
+    .all(...params);
+
+  const summaryRows = db
+    .prepare("SELECT status, COUNT(*) as cnt FROM registrations GROUP BY status")
+    .all() as Array<{ status: string; cnt: number }>;
+
+  const summary = {
+    total: 0,
+    baru: 0,
+    diproses: 0,
+    diterima: 0,
+    ditolak: 0,
+  };
+  for (const r of summaryRows) {
+    summary.total += r.cnt;
+    if (r.status === "baru") summary.baru = r.cnt;
+    if (r.status === "diproses") summary.diproses = r.cnt;
+    if (r.status === "diterima") summary.diterima = r.cnt;
+    if (r.status === "ditolak") summary.ditolak = r.cnt;
+  }
+
+  const settings = {
+    registration_open: getSetting("registration_open", "1"),
+    registration_title: getSetting("registration_title", "Formulir Pendaftaran"),
+    registration_subtitle: getSetting("registration_subtitle", ""),
+    registration_fee_info: getSetting("registration_fee_info", ""),
+    registration_shirt_sizes: getSetting(
+      "registration_shirt_sizes",
+      "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa"
+    ),
+    registration_success_message: getSetting("registration_success_message", ""),
+  };
+
+  res.json({ registrations: rows, summary, settings });
+});
+
+// ADMIN: Update Registration Settings
+router.put(
+  "/registrations/settings",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const allowedKeys = [
+      "registration_open",
+      "registration_title",
+      "registration_subtitle",
+      "registration_fee_info",
+      "registration_shirt_sizes",
+      "registration_success_message",
+    ];
+    const body = req.body as Record<string, string>;
+    const db = getDb();
+    const upsert = db.prepare(
+      `INSERT INTO site_settings (key, value, updated_at)
+       VALUES (?, ?, datetime('now', 'localtime'))
+       ON CONFLICT(key) DO UPDATE SET
+         value = excluded.value,
+         updated_at = datetime('now', 'localtime')`
+    );
+
+    db.exec("BEGIN");
+    try {
+      for (const k of allowedKeys) {
+        if (typeof body[k] === "string") {
+          upsert.run(k, body[k].trim());
+        }
+      }
+      db.exec("COMMIT");
+      res.json({ ok: true });
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+);
+
+// ADMIN: Update Status / Notes
+router.put(
+  "/registrations/:id",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const { status, admin_notes } = req.body as {
+      status?: string;
+      admin_notes?: string;
+    };
+    const valid = new Set(["baru", "diproses", "diterima", "ditolak"]);
+    if (!status || !valid.has(status)) {
+      res.status(400).json({ error: "Status pendaftaran tidak valid." });
+      return;
+    }
+
+    const db = getDb();
+    const info = db
+      .prepare(
+        "UPDATE registrations SET status = ?, admin_notes = ? WHERE id = ?"
+      )
+      .run(status, (admin_notes || "").trim(), id);
+    if (info.changes === 0) {
+      res.status(404).json({ error: "Data pendaftaran tidak ditemukan." });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+
+// ADMIN: Approve & Convert Registration into Active Student
+router.post(
+  "/registrations/:id/approve",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const { class_id, level_name, admin_notes } = req.body as {
+      class_id?: number;
+      level_name?: string;
+      admin_notes?: string;
+    };
+
+    const db = getDb();
+    const reg = db
+      .prepare("SELECT * FROM registrations WHERE id = ?")
+      .get(id) as
+      | {
+          id: number;
+          reg_no: string;
+          full_name: string;
+          nickname: string;
+          gender: "L" | "P";
+          birth_place: string;
+          birth_date: string;
+          address: string;
+          phone: string;
+          school_origin: string;
+          school_grade: string;
+          shirt_size: string;
+          desired_class_id: number | null;
+          parent_name: string;
+          parent_phone: string;
+          converted_student_id: number | null;
+        }
+      | undefined;
+
+    if (!reg) {
+      res.status(404).json({ error: "Data pendaftaran tidak ditemukan." });
+      return;
+    }
+    if (reg.converted_student_id) {
+      res.status(409).json({
+        error: "Pendaftar ini sudah dikonversi menjadi siswa aktif.",
+      });
+      return;
+    }
+
+    const fallbackClass = db
+      .prepare("SELECT id FROM classes WHERE active = 1 ORDER BY id ASC LIMIT 1")
+      .get() as { id: number } | undefined;
+
+    const targetClassId = Number(
+      class_id || reg.desired_class_id || fallbackClass?.id
+    );
+    if (!targetClassId) {
+      res.status(400).json({ error: "Pilih kategori kelas renang terlebih dahulu." });
+      return;
+    }
+
+    const nis = generateNextNis();
+    const noteParts = [
+      reg.nickname ? `Panggilan: ${reg.nickname}` : "",
+      reg.birth_place ? `Tempat Lahir: ${reg.birth_place}` : "",
+      reg.school_origin ? `Sekolah: ${reg.school_origin} (${reg.school_grade || "-"})` : "",
+      reg.shirt_size ? `Ukuran Kaos: ${reg.shirt_size}` : "",
+      reg.address ? `Alamat: ${reg.address}` : "",
+    ].filter(Boolean);
+
+    db.exec("BEGIN");
+    try {
+      const stuInfo = db
+        .prepare(
+          `INSERT INTO students
+           (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
+            learning_period, level_name, membership_status, join_date, active, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'Periode 2 / 2026', ?, 'aktif', date('now', 'localtime'), 1, ?)`
+        )
+        .run(
+          nis,
+          reg.full_name,
+          reg.gender,
+          reg.birth_date || "",
+          reg.parent_name,
+          reg.parent_phone || reg.phone,
+          targetClassId,
+          (level_name || "Pemula 1").trim(),
+          noteParts.join(" | ")
+        );
+      const studentId = Number(stuInfo.lastInsertRowid);
+
+      db.prepare(
+        `UPDATE registrations
+         SET status = 'diterima', converted_student_id = ?, admin_notes = ?
+         WHERE id = ?`
+      ).run(studentId, (admin_notes || `Diterima dengan NIS ${nis}`).trim(), id);
+
+      db.exec("COMMIT");
+      res.json({ ok: true, student_id: studentId, nis });
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+);
+
+// ADMIN: Delete Registration
+router.delete(
+  "/registrations/:id",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const db = getDb();
+    const info = db.prepare("DELETE FROM registrations WHERE id = ?").run(id);
+    if (info.changes === 0) {
+      res.status(404).json({ error: "Data pendaftaran tidak ditemukan." });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+
+export default router;

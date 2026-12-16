@@ -1,0 +1,496 @@
+import { useCallback, useEffect, useState } from "react";
+import { Calendar, CheckCheck, Save, Search } from "lucide-react";
+import { apiFetch, ApiError } from "../lib/api";
+import { currentYm, formatMonthIndo, todayYmd } from "../lib/format";
+import type {
+  AttendanceStatus,
+  StudentAttendanceRecap,
+  StudentAttendanceRow,
+  SwimClass,
+} from "../types";
+import { AttendanceBadge } from "../components/StatusBadge";
+
+interface LocalEntry {
+  status: AttendanceStatus | null;
+  notes: string;
+}
+
+export function StudentAttendancePage() {
+  const [tab, setTab] = useState<"harian" | "rekap">("harian");
+  const [date, setDate] = useState(todayYmd());
+  const [month, setMonth] = useState(currentYm());
+  const [classFilter, setClassFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [classes, setClasses] = useState<SwimClass[]>([]);
+  const [rows, setRows] = useState<StudentAttendanceRow[]>([]);
+  const [recap, setRecap] = useState<StudentAttendanceRecap[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, LocalEntry>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    apiFetch<{ classes: SwimClass[] }>("/api/classes")
+      .then((res) => setClasses(res.classes))
+      .catch(() => {});
+  }, []);
+
+  const loadDaily = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ records: StudentAttendanceRow[] }>(
+        `/api/attendance/students?date=${date}&class_id=${classFilter}`
+      );
+      setRows(res.records);
+      const init: Record<number, LocalEntry> = {};
+      for (const r of res.records) {
+        init[r.student_id] = {
+          status: r.status,
+          notes: r.notes || "",
+        };
+      }
+      setDrafts(init);
+    } finally {
+      setLoading(false);
+    }
+  }, [date, classFilter]);
+
+  const loadRecap = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ recap: StudentAttendanceRecap[] }>(
+        `/api/attendance/students/recap?month=${month}&class_id=${classFilter}`
+      );
+      setRecap(res.recap);
+    } finally {
+      setLoading(false);
+    }
+  }, [month, classFilter]);
+
+  useEffect(() => {
+    if (tab === "harian") loadDaily();
+    else loadRecap();
+  }, [tab, loadDaily, loadRecap]);
+
+  function setStatus(studentId: number, status: AttendanceStatus) {
+    setDrafts((prev) => ({
+      ...prev,
+      [studentId]: {
+        status,
+        notes: prev[studentId]?.notes || "",
+      },
+    }));
+  }
+
+  function setNotes(studentId: number, notes: string) {
+    setDrafts((prev) => ({
+      ...prev,
+      [studentId]: {
+        status: prev[studentId]?.status || "hadir",
+        notes,
+      },
+    }));
+  }
+
+  function markAllPresent() {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const r of filteredRows) {
+        next[r.student_id] = {
+          status: next[r.student_id]?.status || "hadir",
+          notes: next[r.student_id]?.notes || "",
+        };
+        if (!prev[r.student_id]?.status) {
+          next[r.student_id].status = "hadir";
+        }
+      }
+      return next;
+    });
+  }
+
+  async function saveAttendance() {
+    const records = Object.entries(drafts)
+      .filter(([, entry]) => entry.status !== null)
+      .map(([sid, entry]) => ({
+        student_id: Number(sid),
+        status: entry.status as AttendanceStatus,
+        notes: entry.notes,
+      }));
+
+    if (records.length === 0) {
+      setToast({
+        type: "err",
+        text: "Pilih status kehadiran minimal satu siswa sebelum menyimpan.",
+      });
+      return;
+    }
+
+    setSaving(true);
+    setToast(null);
+    try {
+      await apiFetch("/api/attendance/students", {
+        method: "POST",
+        body: JSON.stringify({ date, records }),
+      });
+      setToast({
+        type: "ok",
+        text: `Berhasil menyimpan absensi ${records.length} siswa.`,
+      });
+      await loadDaily();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof ApiError ? err.message : "Gagal menyimpan absensi.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const filteredRows = rows.filter(
+    (r) =>
+      !search.trim() ||
+      r.student_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.nis.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const filteredRecap = recap.filter(
+    (r) =>
+      !search.trim() ||
+      r.student_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.nis.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const counts = filteredRows.reduce(
+    (acc, r) => {
+      const st = drafts[r.student_id]?.status ?? r.status;
+      if (st === "hadir") acc.hadir++;
+      else if (st === "izin") acc.izin++;
+      else if (st === "sakit") acc.sakit++;
+      else if (st === "alpha") acc.alpha++;
+      else acc.belum++;
+      return acc;
+    },
+    { hadir: 0, izin: 0, sakit: 0, alpha: 0, belum: 0 }
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Absensi Siswa Renang
+          </h1>
+          <p className="text-sm text-slate-500">
+            Absensi saat pemanasan berdasarkan daftar siswa per jadwal kelas &
+            rekap kehadiran bulanan.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setTab("harian")}
+            className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
+              tab === "harian"
+                ? "bg-cyan-600 text-white"
+                : "text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            Input Harian
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("rekap")}
+            className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
+              tab === "rekap"
+                ? "bg-cyan-600 text-white"
+                : "text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            Rekap Bulanan
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            toast.type === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-500">
+            {tab === "harian" ? "Tanggal Latihan" : "Bulan Rekap"}
+          </label>
+          <div className="relative">
+            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            {tab === "harian" ? (
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
+              />
+            ) : (
+              <input
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
+              />
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-500">
+            Kategori Kelas
+          </label>
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+          >
+            <option value="all">Semua Kelas</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-500">
+            Cari Siswa
+          </label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Nama atau NIS..."
+              className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
+            />
+          </div>
+        </div>
+
+        {tab === "harian" && (
+          <div className="flex items-end gap-2">
+            <button
+              type="button"
+              onClick={markAllPresent}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+            >
+              <CheckCheck className="h-4 w-4" />
+              Semua Hadir
+            </button>
+            <button
+              type="button"
+              onClick={saveAttendance}
+              disabled={saving}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
+            >
+              <Save className="h-4 w-4" />
+              {saving ? "Menyimpan..." : "Simpan Absen"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {tab === "harian" ? (
+        <>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-emerald-700">
+              Hadir: {counts.hadir}
+            </span>
+            <span className="rounded-lg bg-sky-50 px-3 py-1.5 text-sky-700">
+              Izin: {counts.izin}
+            </span>
+            <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-amber-700">
+              Sakit: {counts.sakit}
+            </span>
+            <span className="rounded-lg bg-rose-50 px-3 py-1.5 text-rose-700">
+              Alpha: {counts.alpha}
+            </span>
+            <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-slate-600">
+              Belum Absen: {counts.belum}
+            </span>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+            {loading ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                Memuat daftar siswa...
+              </div>
+            ) : filteredRows.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                Tidak ada siswa aktif yang cocok dengan filter.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filteredRows.map((row) => {
+                  const current = drafts[row.student_id]?.status ?? null;
+                  const notes = drafts[row.student_id]?.notes ?? "";
+                  const statuses: Array<{
+                    val: AttendanceStatus;
+                    label: string;
+                    activeCls: string;
+                  }> = [
+                    {
+                      val: "hadir",
+                      label: "Hadir",
+                      activeCls: "bg-emerald-600 text-white border-emerald-600",
+                    },
+                    {
+                      val: "izin",
+                      label: "Izin",
+                      activeCls: "bg-sky-600 text-white border-sky-600",
+                    },
+                    {
+                      val: "sakit",
+                      label: "Sakit",
+                      activeCls: "bg-amber-500 text-white border-amber-500",
+                    },
+                    {
+                      val: "alpha",
+                      label: "Alpha",
+                      activeCls: "bg-rose-600 text-white border-rose-600",
+                    },
+                  ];
+                  return (
+                    <div
+                      key={row.student_id}
+                      className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-bold text-slate-900">
+                            {row.student_name}
+                          </p>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                            {row.nis}
+                          </span>
+                          <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-700">
+                            {row.class_name}
+                          </span>
+                          <AttendanceBadge status={current} />
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Wali: {row.parent_name || "-"} ({row.parent_phone || "-"})
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {statuses.map((s) => (
+                            <button
+                              key={s.val}
+                              type="button"
+                              onClick={() => setStatus(row.student_id, s.val)}
+                              className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                                current === s.val
+                                  ? s.activeCls
+                                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                              }`}
+                            >
+                              {s.label}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={notes}
+                          onChange={(e) =>
+                            setNotes(row.student_id, e.target.value)
+                          }
+                          placeholder="Catatan latihan..."
+                          className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-cyan-500 sm:w-48"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="border-b border-slate-200 px-5 py-3">
+            <h2 className="text-sm font-bold text-slate-800">
+              Rekap Kehadiran Siswa — {formatMonthIndo(month)}
+            </h2>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-3">NIS</th>
+                <th className="px-4 py-3">Nama Siswa</th>
+                <th className="px-4 py-3">Kelas</th>
+                <th className="px-4 py-3 text-center text-emerald-700">Hadir</th>
+                <th className="px-4 py-3 text-center text-sky-700">Izin</th>
+                <th className="px-4 py-3 text-center text-amber-700">Sakit</th>
+                <th className="px-4 py-3 text-center text-rose-700">Alpha</th>
+                <th className="px-4 py-3 text-center">Total Pertemuan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-500">
+                    Memuat rekap...
+                  </td>
+                </tr>
+              ) : filteredRecap.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-500">
+                    Tidak ada data rekap.
+                  </td>
+                </tr>
+              ) : (
+                filteredRecap.map((r) => (
+                  <tr key={r.student_id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                      {r.nis}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      {r.student_name}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">{r.class_name}</td>
+                    <td className="px-4 py-3 text-center font-bold text-emerald-700">
+                      {r.hadir}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-sky-700">
+                      {r.izin}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-amber-700">
+                      {r.sakit}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-rose-700">
+                      {r.alpha}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-slate-800">
+                      {r.total_recorded}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

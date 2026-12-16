@@ -1,0 +1,411 @@
+import { useState, type FormEvent } from "react";
+import { CheckCircle2, ClipboardList, MessageCircle, Send } from "lucide-react";
+import { apiFetch, ApiError } from "../lib/api";
+import { formatRupiah, normalizeWaPhone } from "../lib/format";
+import type { RegistrationItem, SwimClass } from "../types";
+
+interface RegistrationFormSectionProps {
+  settings: Record<string, string>;
+  classes: SwimClass[];
+}
+
+export function RegistrationFormSection({
+  settings,
+  classes,
+}: RegistrationFormSectionProps) {
+  const isOpen = settings.registration_open !== "0";
+  const shirtSizes = (
+    settings.registration_shirt_sizes ||
+    "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa"
+  )
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+  const [fullName, setFullName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [gender, setGender] = useState<"L" | "P">("L");
+  const [birthPlace, setBirthPlace] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [schoolOrigin, setSchoolOrigin] = useState("");
+  const [schoolGrade, setSchoolGrade] = useState("");
+  const [shirtSize, setShirtSize] = useState(shirtSizes[0] || "M Anak");
+  const [desiredClassId, setDesiredClassId] = useState<string>(
+    classes[0]?.id ? String(classes[0].id) : ""
+  );
+  const [parentName, setParentName] = useState("");
+  const [parentPhone, setParentPhone] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState<{
+    registration: RegistrationItem;
+    message: string;
+  } | null>(null);
+
+  const waAdmin = normalizeWaPhone(settings.whatsapp_number || "6281234567890");
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<{
+        registration: RegistrationItem;
+        message: string;
+      }>("/api/public/registrations", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: fullName,
+          nickname,
+          gender,
+          birth_place: birthPlace,
+          birth_date: birthDate,
+          address,
+          phone,
+          school_origin: schoolOrigin,
+          school_grade: schoolGrade,
+          shirt_size: shirtSize,
+          desired_class_id: desiredClassId ? Number(desiredClassId) : null,
+          parent_name: parentName,
+          parent_phone: parentPhone,
+        }),
+      });
+      setSubmitted(res);
+      setFullName("");
+      setNickname("");
+      setBirthPlace("");
+      setBirthDate("");
+      setAddress("");
+      setPhone("");
+      setSchoolOrigin("");
+      setSchoolGrade("");
+      setParentName("");
+      setParentPhone("");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Gagal mengirim formulir pendaftaran."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section
+      id="pendaftaran"
+      className="bg-gradient-to-b from-white via-sky-50/60 to-white py-16"
+    >
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <div className="text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-800">
+            <ClipboardList className="h-3.5 w-3.5" />
+            Pendaftaran Siswa Baru
+          </span>
+          <h2 className="mt-3 text-2xl font-extrabold text-[#153c78] sm:text-4xl">
+            {settings.registration_title || "Formulir Pendaftaran"}
+          </h2>
+          {settings.registration_subtitle && (
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
+              {settings.registration_subtitle}
+            </p>
+          )}
+          {settings.registration_fee_info && (
+            <p className="mt-3 inline-block rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-bold text-[#153c78]">
+              {settings.registration_fee_info}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-sky-900/5 sm:p-10">
+          {!isOpen ? (
+            <div className="py-8 text-center">
+              <p className="text-lg font-extrabold text-[#153c78]">
+                Pendaftaran Online Sedang Ditutup
+              </p>
+              <p className="mt-2 text-sm text-slate-600">
+                Pendaftaran periode saat ini sedang ditutup sementara. Silakan
+                hubungi Admin untuk informasi jadwal gelombang berikutnya.
+              </p>
+              <a
+                href={`https://wa.me/${waAdmin}`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Hubungi WhatsApp Admin
+              </a>
+            </div>
+          ) : submitted ? (
+            <div className="py-6 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                <CheckCircle2 className="h-8 w-8" />
+              </div>
+              <h3 className="mt-4 text-xl font-extrabold text-[#153c78]">
+                Pendaftaran Berhasil Dikirim!
+              </h3>
+              <p className="mt-1 inline-block rounded-lg bg-sky-50 px-3 py-1 font-mono text-sm font-extrabold text-[#153c78]">
+                No. Registrasi: {submitted.registration.reg_no}
+              </p>
+              <p className="mx-auto mt-3 max-w-lg text-sm text-slate-600">
+                {submitted.message}
+              </p>
+
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <a
+                  href={`https://wa.me/${waAdmin}?text=${encodeURIComponent(
+                    `Halo Admin Tirta Sani Gemilang, saya sudah mengisi formulir pendaftaran online.\nNo. Registrasi: ${submitted.registration.reg_no}\nNama Peserta: ${submitted.registration.full_name}\nOrang Tua/Wali: ${submitted.registration.parent_name}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Konfirmasi via WhatsApp Admin
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSubmitted(null)}
+                  className="rounded-full border border-slate-200 px-5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Daftarkan Peserta Lain
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {error && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              {/* Bagian 1: Data Peserta (highlight kuning sesuai gambar) */}
+              <div>
+                <div className="mb-4">
+                  <span className="inline-block bg-amber-300 px-3 py-1 text-sm font-extrabold text-slate-900">
+                    Data Peserta
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Nama Lengkap *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Nama lengkap sesuai akta / kartu keluarga"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Nama Panggilan
+                    </label>
+                    <input
+                      type="text"
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      placeholder="Nama panggilan anak"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Jenis Kelamin *
+                    </label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value as "L" | "P")}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    >
+                      <option value="L">Laki-laki</option>
+                      <option value="P">Perempuan</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Tempat Lahir
+                    </label>
+                    <input
+                      type="text"
+                      value={birthPlace}
+                      onChange={(e) => setBirthPlace(e.target.value)}
+                      placeholder="Contoh: Malang"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Tanggal Lahir
+                    </label>
+                    <input
+                      type="date"
+                      value={birthDate}
+                      onChange={(e) => setBirthDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Alamat Rumah
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Alamat lengkap tempat tinggal saat ini"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      No. Tlp/WA Peserta (opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="08..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Asal Sekolah
+                    </label>
+                    <input
+                      type="text"
+                      value={schoolOrigin}
+                      onChange={(e) => setSchoolOrigin(e.target.value)}
+                      placeholder="Contoh: SDN 1 / TK / SMP..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Kelas (di Sekolah)
+                    </label>
+                    <input
+                      type="text"
+                      value={schoolGrade}
+                      onChange={(e) => setSchoolGrade(e.target.value)}
+                      placeholder="Contoh: TK B / Kelas 3 SD / Kelas 7 SMP"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Ukuran Kaos
+                    </label>
+                    <select
+                      value={shirtSize}
+                      onChange={(e) => setShirtSize(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    >
+                      {shirtSizes.map((sz) => (
+                        <option key={sz} value={sz}>
+                          {sz}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Program Kelas Renang yang Diminati
+                    </label>
+                    <select
+                      value={desiredClassId}
+                      onChange={(e) => setDesiredClassId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    >
+                      <option value="">— Konsultasikan dengan Pelatih —</option>
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          Kelas {c.name} ({c.sessions_per_week}x/minggu —{" "}
+                          {formatRupiah(c.monthly_fee)}/bln)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bagian 2: Data Orangtua/Wali (highlight kuning sesuai gambar) */}
+              <div className="border-t border-slate-100 pt-6">
+                <div className="mb-4">
+                  <span className="inline-block bg-amber-300 px-3 py-1 text-sm font-extrabold text-slate-900">
+                    Data Orangtua/Wali
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Nama Ortu/Wali *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={parentName}
+                      onChange={(e) => setParentName(e.target.value)}
+                      placeholder="Nama lengkap Ayah / Ibu / Wali"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      No. Telp/WA Ortu/Wali *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={parentPhone}
+                      onChange={(e) => setParentPhone(e.target.value)}
+                      placeholder="0812..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row">
+                <p className="text-xs text-slate-500">
+                  Data Anda aman dan hanya digunakan untuk administrasi Club
+                  Renang Tirta Sani Gemilang.
+                </p>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#153c78] to-[#0097b2] px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-60 cursor-pointer sm:w-auto"
+                >
+                  <Send className="h-4 w-4" />
+                  {submitting ? "Mengirim..." : "Kirim Formulir Pendaftaran"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

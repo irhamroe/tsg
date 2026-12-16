@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Award,
   Calendar,
@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileText,
   Globe,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -17,6 +18,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
+import { apiFetch, ApiError } from "../lib/api";
 import type { User } from "../types";
 import { BrandLogo } from "./BrandLogo";
 
@@ -54,6 +56,48 @@ export function Layout({
   children,
 }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    if (newPw.length < 6) {
+      setPwMsg({ type: "err", text: "Password baru minimal 6 karakter." });
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwMsg({ type: "err", text: "Konfirmasi password baru tidak cocok." });
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await apiFetch("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: curPw,
+          new_password: newPw,
+        }),
+      });
+      setPwMsg({ type: "ok", text: "Password berhasil diperbarui!" });
+      setCurPw("");
+      setNewPw("");
+      setConfirmPw("");
+    } catch (err) {
+      setPwMsg({
+        type: "err",
+        text: err instanceof ApiError ? err.message : "Gagal mengganti password.",
+      });
+    } finally {
+      setPwSaving(false);
+    }
+  }
 
   const navItems: Array<{
     id: NavPage;
@@ -215,6 +259,19 @@ export function Layout({
 
         <button
           type="button"
+          onClick={() => {
+            setPwMsg(null);
+            setPwOpen(true);
+            setMobileOpen(false);
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+        >
+          <KeyRound className="h-4 w-4" />
+          Ganti Password
+        </button>
+
+        <button
+          type="button"
           onClick={onViewWebsite}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 transition cursor-pointer"
         >
@@ -287,6 +344,98 @@ export function Layout({
           {children}
         </div>
       </main>
+
+      {/* Modal Ganti Password */}
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Ganti Password Akun
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPwOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangePassword} className="mt-4 space-y-3.5">
+              {pwMsg && (
+                <div
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+                    pwMsg.type === "ok"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {pwMsg.text}
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Password Lama
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={curPw}
+                  onChange={(e) => setCurPw(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Password Baru (min. 6 karakter)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Ulangi Password Baru
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPw}
+                  onChange={(e) => setConfirmPw(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {pwSaving ? "Menyimpan..." : "Simpan Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

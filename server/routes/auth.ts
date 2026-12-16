@@ -12,6 +12,46 @@ import { getDb } from "../db.js";
 
 const router = Router();
 
+// Anti Brute-Force Rate Limiter (maks 5 kali gagal per 15 menit per IP+username)
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCK_WINDOW_MS = 15 * 60 * 1000;
+const loginAttempts = new Map<string, { count: number; firstAttemptAt: number }>();
+
+function getClientIp(req: import("express").Request): string {
+  const fwd = req.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0].trim();
+  return req.ip || req.socket.remoteAddress || "unknown";
+}
+
+function getAttemptKey(req: import("express").Request, username: string): string {
+  return `${getClientIp(req)}::${username.trim().toLowerCase()}`;
+}
+
+function checkRateLimit(key: string): { blocked: boolean; retryMinutes: number } {
+  const rec = loginAttempts.get(key);
+  if (!rec) return { blocked: false, retryMinutes: 0 };
+  const elapsed = Date.now() - rec.firstAttemptAt;
+  if (elapsed > LOCK_WINDOW_MS) {
+    loginAttempts.delete(key);
+    return { blocked: false, retryMinutes: 0 };
+  }
+  if (rec.count >= MAX_LOGIN_ATTEMPTS) {
+    const retryMinutes = Math.max(1, Math.ceil((LOCK_WINDOW_MS - elapsed) / 60000));
+    return { blocked: true, retryMinutes };
+  }
+  return { blocked: false, retryMinutes: 0 };
+}
+
+function recordFailedLogin(key: string): void {
+  const now = Date.now();
+  const rec = loginAttempts.get(key);
+  if (!rec || now - rec.firstAttemptAt > LOCK_WINDOW_MS) {
+    loginAttempts.set(key, { count: 1, firstAttemptAt: now });
+  } else {
+    rec.count += 1;
+  }
+}
+
 interface DbUserRow {
   id: number;
   username: string;
@@ -34,6 +74,15 @@ router.post("/login", (req, res) => {
     return;
   }
 
+  const attemptKey = getAttemptKey(req, username);
+  const limit = checkRateLimit(attemptKey);
+  if (limit.blocked) {
+    res.status(429).json({
+      error: `Terlalu banyak percobaan login gagal. Silakan coba lagi dalam ${limit.retryMinutes} menit.`,
+    });
+    return;
+  }
+
   const db = getDb();
   const row = db
     .prepare(
@@ -42,9 +91,12 @@ router.post("/login", (req, res) => {
     .get(username.trim().toLowerCase()) as DbUserRow | undefined;
 
   if (!row || row.active !== 1 || !verifyPassword(password, row.password_hash)) {
+    recordFailedLogin(attemptKey);
     res.status(401).json({ error: "Username atau password salah." });
     return;
   }
+
+  loginAttempts.delete(attemptKey);
 
   const user: AuthUser = {
     id: row.id,

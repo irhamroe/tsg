@@ -21,11 +21,11 @@ import { ParentPortalPage } from "./pages/ParentPortalPage";
 
 type AppView = "website" | "login" | "portal";
 
-const PORTAL_PATHS = new Set(["/portal", "/admin", "/login"]);
+const PORTAL_PATH = "/portal-tsg";
 
 function isPortalPath(pathname: string): boolean {
   const clean = pathname.replace(/\/+$/, "") || "/";
-  return PORTAL_PATHS.has(clean.toLowerCase());
+  return clean.toLowerCase() === PORTAL_PATH;
 }
 
 export function App() {
@@ -77,7 +77,7 @@ export function App() {
     await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
     setPage("dashboard");
-    navigateView("login", "/portal");
+    navigateView("login", PORTAL_PATH);
   }
 
   if (checkingAuth) {
@@ -98,7 +98,7 @@ export function App() {
     return <CompanyProfilePage />;
   }
 
-  // 2. Login Page (/portal, /admin, atau /login)
+  // 2. Login Page (khusus /portal-tsg)
   if (view === "login" || !user) {
     return (
       <LoginPage
@@ -108,7 +108,7 @@ export function App() {
           setPage(
             loggedInUser.role === "parent" ? "parent-portal" : "dashboard"
           );
-          navigateView("portal", "/portal");
+          navigateView("portal", PORTAL_PATH);
         }}
       />
     );

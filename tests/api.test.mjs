@@ -305,4 +305,19 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     });
     assert.equal(blocked.status, 403);
   });
+
+  it("blocks brute-force login attempts after 5 failures", async () => {
+    for (let i = 0; i < 5; i++) {
+      const fail = await request("POST", "/api/auth/login", {
+        username: "bruteforce_user",
+        password: "wrongpassword",
+      });
+      assert.equal(fail.status, 401);
+    }
+    const locked = await request("POST", "/api/auth/login", {
+      username: "bruteforce_user",
+      password: "wrongpassword",
+    });
+    assert.equal(locked.status, 429);
+  });
 });

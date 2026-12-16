@@ -1,17 +1,8 @@
+import "./env.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-
-// Load .env automatically on Node 22+/24 if present
-const envPath = path.resolve(process.cwd(), ".env");
-if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
-  try {
-    process.loadEnvFile(envPath);
-  } catch {
-    // ignore malformed or already loaded env
-  }
-}
 import { getDb } from "./db.js";
 import authRouter from "./routes/auth.js";
 import classesRouter from "./routes/classes.js";
@@ -76,9 +67,13 @@ export function createApp() {
   return app;
 }
 
+const isTestRun = process.env.TSG_NO_AUTOSTART === "1";
+const isPm2 = process.env.pm_id !== undefined;
 const isDirectRun =
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  !isTestRun &&
+  (isPm2 ||
+    (Boolean(process.argv[1]) &&
+      path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)));
 
 if (isDirectRun) {
   const port = Number(process.env.PORT) || 3001;

@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "tsg-test-v2-"));
 process.env.TSG_DB_PATH = path.join(tmpDir, "test.db");
 process.env.TSG_DISABLE_CUTOFF = "1";
+process.env.TSG_NO_AUTOSTART = "1";
 
 const { createApp } = await import("../dist-server/index.js");
 const { closeDb } = await import("../dist-server/db.js");

@@ -625,6 +625,8 @@ function seedExtendedModules(db: DatabaseSync): void {
   // 1b. Registration Form Settings (idempotent for existing DBs)
   const regDefaults: Record<string, string> = {
     registration_open: "1",
+    registration_min_age: "15",
+    registration_max_age: "",
     announcement_banner_enabled: "1",
     announcement_banner_closed:
       "Pendaftaran Siswa Baru Saat Ini Belum Dibuka. Nantikan informasi pembukaan periode berikutnya!",

@@ -42,6 +42,8 @@ export function RegistrationsAdminPage({
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [settings, setSettings] = useState<RegistrationSettings>({
     registration_open: "1",
+    registration_min_age: "15",
+    registration_max_age: "",
     announcement_banner_enabled: "1",
     announcement_banner: "",
     announcement_banner_closed: "",
@@ -280,6 +282,18 @@ export function RegistrationsAdminPage({
               : settings.registration_open === "1"
               ? `Pengumuman aktif: "${settings.announcement_banner}"`
               : `Pengumuman aktif: "${settings.announcement_banner_closed}"`}
+            {" • "}
+            Batas Usia:{" "}
+            <strong>
+              {Number(settings.registration_min_age) > 0 &&
+              Number(settings.registration_max_age) > 0
+                ? `${settings.registration_min_age} – ${settings.registration_max_age} tahun`
+                : Number(settings.registration_min_age) > 0
+                ? `Minimal ${settings.registration_min_age} tahun`
+                : Number(settings.registration_max_age) > 0
+                ? `Maksimal ${settings.registration_max_age} tahun`
+                : "Semua usia"}
+            </strong>
           </p>
         </div>
         <button
@@ -538,6 +552,47 @@ export function RegistrationsAdminPage({
                 <option value="1">Tampilkan Pengumuman</option>
                 <option value="0">Sembunyikan Pengumuman</option>
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Usia Minimal Pendaftar (Tahun — kosongkan/0 jika tanpa batas)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={99}
+                value={settings.registration_min_age}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    registration_min_age: e.target.value,
+                  })
+                }
+                placeholder="Contoh: 15"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Usia Maksimal Pendaftar (Tahun — kosongkan/0 jika tanpa batas)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={99}
+                value={settings.registration_max_age}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    registration_max_age: e.target.value,
+                  })
+                }
+                placeholder="Contoh: 25 (atau kosongkan)"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold outline-none focus:border-cyan-500"
+              />
             </div>
           </div>
 

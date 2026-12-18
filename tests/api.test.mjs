@@ -255,8 +255,8 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(cmsDeny.status, 403);
   });
 
-  it("supports public registration form, enforces min age 15, admin settings, and conversion to student", async () => {
-    // Reject registration if age < 15
+  it("supports public registration form, enforces configurable min/max age, admin settings, and conversion to student", async () => {
+    // Default min age 15 rejects age < 15
     const underAge = await request("POST", "/api/public/registrations", {
       full_name: "Adik Muda",
       birth_date: "2017-05-10",
@@ -267,7 +267,27 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(underAge.status, 400);
     assert.match(underAge.data.error, /kurang dari 15 tahun/i);
 
-    // Public submits registration form (age >= 15)
+    // Admin updates min age = 6 and max age = 18
+    const setAge = await request(
+      "PUT",
+      "/api/registrations/settings",
+      { registration_min_age: "6", registration_max_age: "18" },
+      adminToken
+    );
+    assert.equal(setAge.status, 200);
+
+    // Over max age (e.g. born 1995 -> > 18) is rejected
+    const overAge = await request("POST", "/api/public/registrations", {
+      full_name: "Kakak Dewasa",
+      birth_date: "1995-05-10",
+      has_swimming_course: "Sudah pernah",
+      parent_name: "Wali",
+      parent_phone: "081233334444",
+    });
+    assert.equal(overAge.status, 400);
+    assert.match(overAge.data.error, /maksimal pendaftaran \(18 tahun\)/i);
+
+    // Age within 6..18 succeeds (born 2010 -> 16 yrs)
     const submit = await request("POST", "/api/public/registrations", {
       full_name: "Arjuna Pratama",
       nickname: "Juna",

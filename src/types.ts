@@ -282,6 +282,8 @@ export interface RegistrationItem {
 
 export interface RegistrationSettings {
   registration_open: string;
+  registration_min_age: string;
+  registration_max_age: string;
   announcement_banner_enabled: string;
   announcement_banner: string;
   announcement_banner_closed: string;

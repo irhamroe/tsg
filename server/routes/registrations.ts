@@ -135,10 +135,21 @@ router.post("/public/registrations", (req, res) => {
     });
     return;
   }
-  if (age < 15) {
+
+  const minAgeRaw = Number(getSetting("registration_min_age", "15"));
+  const maxAgeRaw = Number(getSetting("registration_max_age", ""));
+  const minAge = Number.isFinite(minAgeRaw) && minAgeRaw > 0 ? Math.floor(minAgeRaw) : 0;
+  const maxAge = Number.isFinite(maxAgeRaw) && maxAgeRaw > 0 ? Math.floor(maxAgeRaw) : 0;
+
+  if (minAge > 0 && age < minAge) {
     res.status(400).json({
-      error:
-        "Usia Anda kurang dari 15 tahun, kembali lagi jika usia Anda sudah 15 tahun.",
+      error: `Usia Anda kurang dari ${minAge} tahun, kembali lagi jika usia Anda sudah ${minAge} tahun.`,
+    });
+    return;
+  }
+  if (maxAge > 0 && age > maxAge) {
+    res.status(400).json({
+      error: `Mohon maaf, usia Anda melebihi batas maksimal pendaftaran (${maxAge} tahun).`,
     });
     return;
   }
@@ -249,6 +260,8 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
 
   const settings = {
     registration_open: getSetting("registration_open", "1"),
+    registration_min_age: getSetting("registration_min_age", "15"),
+    registration_max_age: getSetting("registration_max_age", ""),
     announcement_banner_enabled: getSetting("announcement_banner_enabled", "1"),
     announcement_banner: getSetting(
       "announcement_banner",
@@ -283,6 +296,8 @@ router.put(
   (req, res) => {
     const allowedKeys = [
       "registration_open",
+      "registration_min_age",
+      "registration_max_age",
       "announcement_banner_enabled",
       "announcement_banner",
       "announcement_banner_closed",
@@ -294,6 +309,32 @@ router.put(
       "registration_closed_message",
     ];
     const body = req.body as Record<string, string>;
+
+    const minVal = body.registration_min_age?.trim()
+      ? Number(body.registration_min_age)
+      : 0;
+    const maxVal = body.registration_max_age?.trim()
+      ? Number(body.registration_max_age)
+      : 0;
+    if (
+      (body.registration_min_age !== undefined &&
+        body.registration_min_age.trim() !== "" &&
+        (!Number.isFinite(minVal) || minVal < 0)) ||
+      (body.registration_max_age !== undefined &&
+        body.registration_max_age.trim() !== "" &&
+        (!Number.isFinite(maxVal) || maxVal < 0))
+    ) {
+      res.status(400).json({
+        error: "Usia minimal dan maksimal harus berupa angka positif.",
+      });
+      return;
+    }
+    if (minVal > 0 && maxVal > 0 && minVal > maxVal) {
+      res.status(400).json({
+        error: "Usia minimal tidak boleh lebih besar dari usia maksimal.",
+      });
+      return;
+    }
     const db = getDb();
     const upsert = db.prepare(
       `INSERT INTO site_settings (key, value, updated_at)

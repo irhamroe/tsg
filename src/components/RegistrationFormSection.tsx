@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -16,6 +16,10 @@ import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, formatRupiah, normalizeWaPhone } from "../lib/format";
 import { compressImageFile } from "../lib/image";
 import { downloadRegistrationFormPng } from "../lib/registrationDownload";
+import {
+  RegistrationAlertDialog,
+  type RegistrationAlertState,
+} from "./RegistrationAlertDialog";
 import type { RegistrationItem, RegistrationLocation, SwimClass } from "../types";
 
 function calculateAgeYears(birthDateStr: string): number | null {
@@ -83,10 +87,18 @@ export function RegistrationFormSection({
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [alertModal, setAlertModal] = useState<RegistrationAlertState | null>(
+    null
+  );
   const [submitted, setSubmitted] = useState<{
     registration: RegistrationItem;
     message: string;
   } | null>(null);
+
+  const birthDateRef = useRef<HTMLInputElement>(null);
+  const locationSelectRef = useRef<HTMLSelectElement>(null);
+  const photoSectionRef = useRef<HTMLDivElement>(null);
+  const photoUploadLabelRef = useRef<HTMLLabelElement>(null);
 
   const waAdmin = normalizeWaPhone(settings.whatsapp_number || "6281234567890");
   const minAgeVal = Number(settings.registration_min_age);
@@ -138,24 +150,89 @@ export function RegistrationFormSection({
     }
   }
 
+  async function handleDownloadRegistration(reg: RegistrationItem) {
+    setDownloading(true);
+    try {
+      await downloadRegistrationFormPng(
+        reg,
+        reg.desired_class_name || undefined
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  function handleCloseAlert() {
+    const target = alertModal?.focusTarget;
+    setAlertModal(null);
+    if (!target) return;
+    requestAnimationFrame(() => {
+      if (target === "birthDate") {
+        birthDateRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        birthDateRef.current?.focus();
+      } else if (target === "location") {
+        locationSelectRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        locationSelectRef.current?.focus();
+      } else if (target === "photo") {
+        photoSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        photoUploadLabelRef.current?.focus();
+      }
+    });
+  }
+
+  function handlePrintFromAlert() {
+    setAlertModal(null);
+    setTimeout(() => {
+      window.print();
+    }, 120);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     if (isAgeBlocked) {
       setError(ageWarningMsg);
-      window.alert(ageWarningMsg);
+      setAlertModal({
+        variant: "warning",
+        title: "Usia Belum Memenuhi Syarat",
+        message: ageWarningMsg,
+        actionLabel: "Perbaiki Tanggal Lahir",
+        focusTarget: "birthDate",
+      });
       return;
     }
     if (isLocationFull) {
       const fullMsg = `Mohon maaf, kuota pendaftar untuk lokasi ${selectedLocationObj?.name} sudah penuh.`;
       setError(fullMsg);
-      window.alert(fullMsg);
+      setAlertModal({
+        variant: "warning",
+        title: "Kuota Lokasi Latihan Penuh",
+        message: fullMsg,
+        actionLabel: "Pilih Lokasi Lain",
+        focusTarget: "location",
+      });
       return;
     }
     if (!studentPhoto) {
       const photoMsg = "Foto siswa wajib diunggah sebelum mengirim pendaftaran.";
       setError(photoMsg);
-      window.alert(photoMsg);
+      setAlertModal({
+        variant: "warning",
+        title: "Foto Siswa Belum Diunggah",
+        message:
+          "Silakan unggah pas foto atau foto tampak wajah siswa sebelum mengirim formulir pendaftaran.",
+        actionLabel: "Unggah Foto Siswa",
+        focusTarget: "photo",
+      });
       return;
     }
     setSubmitting(true);
@@ -186,9 +263,13 @@ export function RegistrationFormSection({
       });
       setSubmitted(res);
       onSubmitted?.();
-      window.alert(
-        `Pendaftaran Berhasil Dikirim!\n\nNo. Registrasi: ${res.registration.reg_no}\nNama Peserta: ${res.registration.full_name}\n\nSilakan pilih Download Form Pendaftaran atau Cetak sebagai bukti pendaftaran.`
-      );
+      setAlertModal({
+        variant: "success",
+        title: "Pendaftaran Berhasil Dikirim",
+        message:
+          "Data calon siswa sudah tercatat. Silakan unduh atau cetak bukti pendaftaran untuk ditunjukkan saat verifikasi di lokasi latihan.",
+        registration: res.registration,
+      });
       setFullName("");
       setNickname("");
       setBirthPlace("");
@@ -207,7 +288,12 @@ export function RegistrationFormSection({
           ? err.message
           : "Gagal mengirim formulir pendaftaran.";
       setError(errMsg);
-      window.alert(errMsg);
+      setAlertModal({
+        variant: "error",
+        title: "Pendaftaran Gagal Dikirim",
+        message: errMsg,
+        actionLabel: "Tutup",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -286,20 +372,10 @@ export function RegistrationFormSection({
                   <button
                     type="button"
                     disabled={downloading}
-                    onClick={async () => {
-                      setDownloading(true);
-                      try {
-                        await downloadRegistrationFormPng(
-                          submitted.registration,
-                          submitted.registration.desired_class_name || undefined
-                        );
-                      } finally {
-                        setDownloading(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#153c78] px-6 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#0097b2] disabled:opacity-60 cursor-pointer"
+                    onClick={() => handleDownloadRegistration(submitted.registration)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#153c78] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-[#0f2d5c] active:bg-[#0b2247] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
                   >
-                    <Download className="h-4 w-4" />
+                    <Download className="h-4 w-4" aria-hidden="true" />
                     {downloading
                       ? "Menyiapkan File..."
                       : "Download Form Pendaftaran"}
@@ -307,9 +383,9 @@ export function RegistrationFormSection({
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-xs font-extrabold text-slate-900 shadow-sm hover:bg-amber-300 cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-slate-900 shadow-sm transition-colors hover:bg-amber-300 active:bg-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
                   >
-                    <Printer className="h-4 w-4" />
+                    <Printer className="h-4 w-4" aria-hidden="true" />
                     Cetak Formulir
                   </button>
                   <a
@@ -318,15 +394,15 @@ export function RegistrationFormSection({
                     )}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
                   >
-                    <MessageCircle className="h-4 w-4" />
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
                     Konfirmasi WhatsApp
                   </a>
                   <button
                     type="button"
                     onClick={() => setSubmitted(null)}
-                    className="rounded-full border border-slate-300 bg-white px-5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
                   >
                     Daftarkan Peserta Lain
                   </button>
@@ -532,6 +608,7 @@ export function RegistrationFormSection({
                       Tanggal Lahir *{ageHintLabel}
                     </label>
                     <input
+                      ref={birthDateRef}
                       type="date"
                       required
                       value={birthDate}
@@ -644,6 +721,7 @@ export function RegistrationFormSection({
                       Pilih Lokasi Latihan *
                     </label>
                     <select
+                      ref={locationSelectRef}
                       required
                       value={trainingLocation || firstAvailableLoc}
                       onChange={(e) => {
@@ -712,7 +790,7 @@ export function RegistrationFormSection({
                   </div>
 
                   {/* Upload Foto Siswa */}
-                  <div className="sm:col-span-2">
+                  <div ref={photoSectionRef} className="sm:col-span-2">
                     <label className="mb-1.5 block text-xs font-bold text-slate-700">
                       Upload Foto Siswa * (Pas foto / foto tampak wajah jelas)
                     </label>
@@ -737,7 +815,21 @@ export function RegistrationFormSection({
                           (format JPG/PNG, otomatis dikompresi).
                         </p>
                         <div className="flex flex-wrap gap-2">
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#153c78] px-4 py-2 text-xs font-bold text-white hover:bg-[#0097b2] transition">
+                          <label
+                            ref={photoUploadLabelRef}
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                (
+                                  e.currentTarget.querySelector(
+                                    'input[type="file"]'
+                                  ) as HTMLInputElement | null
+                                )?.click();
+                              }
+                            }}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-[#153c78] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0f2d5c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
+                          >
                             <Camera className="h-4 w-4" />
                             {studentPhoto ? "Ganti Foto Siswa" : "Pilih Foto Siswa"}
                             <input
@@ -822,6 +914,14 @@ export function RegistrationFormSection({
           )}
         </div>
       </div>
+
+      <RegistrationAlertDialog
+        alert={alertModal}
+        downloading={downloading}
+        onClose={handleCloseAlert}
+        onDownload={handleDownloadRegistration}
+        onPrint={handlePrintFromAlert}
+      />
     </section>
   );
 }

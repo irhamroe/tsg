@@ -617,6 +617,7 @@ router.post(
           shirt_size: string;
           has_swimming_course: string;
           training_location: string;
+          student_photo: string;
           desired_class_id: number | null;
           parent_name: string;
           parent_phone: string;
@@ -663,15 +664,24 @@ router.post(
       const stuInfo = db
         .prepare(
           `INSERT INTO students
-           (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
+           (nis, name, nickname, gender, birth_place, birth_date, address, school_origin, school_grade,
+            shirt_size, has_swimming_course, student_photo, parent_name, parent_phone, class_id,
             learning_period, level_name, training_location, membership_status, join_date, active, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'Periode 2027', ?, ?, 'aktif', date('now', 'localtime'), 1, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Periode 2027', ?, ?, 'aktif', date('now', 'localtime'), 1, ?)`
         )
         .run(
           nis,
           reg.full_name,
+          reg.nickname || "",
           reg.gender,
+          reg.birth_place || "",
           reg.birth_date || "",
+          reg.address || "",
+          reg.school_origin || "",
+          reg.school_grade || "",
+          reg.shirt_size || "",
+          reg.has_swimming_course || "",
+          reg.student_photo || "",
           reg.parent_name,
           reg.parent_phone || reg.phone,
           targetClassId,

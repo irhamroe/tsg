@@ -133,4 +133,114 @@ router.get("/overview", (req, res) => {
   });
 });
 
+router.put("/profile", (req, res) => {
+  const studentId = req.user?.student_id;
+  if (!studentId) {
+    res.status(404).json({ error: "Akun belum terhubung ke data atlet." });
+    return;
+  }
+
+  const {
+    name,
+    nickname,
+    gender,
+    birth_place,
+    birth_date,
+    address,
+    school_origin,
+    school_grade,
+    shirt_size,
+    has_swimming_course,
+    training_location,
+    student_photo,
+    parent_name,
+    parent_phone,
+  } = req.body as {
+    name?: string;
+    nickname?: string;
+    gender?: "L" | "P";
+    birth_place?: string;
+    birth_date?: string;
+    address?: string;
+    school_origin?: string;
+    school_grade?: string;
+    shirt_size?: string;
+    has_swimming_course?: string;
+    training_location?: string;
+    student_photo?: string;
+    parent_name?: string;
+    parent_phone?: string;
+  };
+
+  if (!name?.trim()) {
+    res.status(400).json({ error: "Nama lengkap atlet wajib diisi." });
+    return;
+  }
+  if (!parent_name?.trim() || !parent_phone?.trim()) {
+    res.status(400).json({
+      error: "Nama dan nomor WhatsApp Orang Tua / Wali wajib diisi.",
+    });
+    return;
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id FROM students WHERE id = ?")
+    .get(studentId);
+  if (!existing) {
+    res.status(404).json({ error: "Data atlet tidak ditemukan." });
+    return;
+  }
+
+  db.exec("BEGIN");
+  try {
+    db.prepare(
+      `UPDATE students
+       SET name = ?, nickname = ?, gender = ?, birth_place = ?, birth_date = ?,
+           address = ?, school_origin = ?, school_grade = ?, shirt_size = ?,
+           has_swimming_course = ?, training_location = ?, student_photo = ?,
+           parent_name = ?, parent_phone = ?
+       WHERE id = ?`
+    ).run(
+      name.trim(),
+      (nickname || "").trim(),
+      gender === "P" ? "P" : "L",
+      (birth_place || "").trim(),
+      (birth_date || "").trim(),
+      (address || "").trim(),
+      (school_origin || "").trim(),
+      (school_grade || "").trim(),
+      (shirt_size || "").trim(),
+      (has_swimming_course || "").trim(),
+      (training_location || "").trim(),
+      (student_photo || "").trim(),
+      parent_name.trim(),
+      parent_phone.trim(),
+      studentId
+    );
+
+    db.prepare("UPDATE users SET name = ? WHERE id = ?").run(
+      name.trim(),
+      req.user!.id
+    );
+
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  const updated = db
+    .prepare(
+      `SELECT s.*, c.name as class_name, c.category as class_category,
+        c.monthly_fee, c.leave_fee, c.schedule_info
+       FROM students s
+       JOIN classes c ON c.id = s.class_id
+       WHERE s.id = ?`
+    )
+    .get(studentId);
+
+  res.json({ student: updated });
+});
+
 export default router;

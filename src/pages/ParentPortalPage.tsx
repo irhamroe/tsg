@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
+  AlertTriangle,
   Calendar,
   CalendarCheck,
+  CheckCircle2,
   Clock,
   CreditCard,
   FileText,
   Printer,
+  Save,
   Trophy,
+  UserCog,
 } from "lucide-react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, ApiError } from "../lib/api";
 import {
   formatDateIndo,
   formatMonthIndo,
@@ -26,6 +30,12 @@ import type {
 import { AttendanceBadge, SppBadge } from "../components/StatusBadge";
 import { ReceiptModal } from "../components/ReceiptModal";
 import { PerformanceChart } from "../components/PerformanceChart";
+import {
+  AthleteProfileFields,
+  isAthleteProfileComplete,
+  studentToProfileValues,
+  type AthleteProfileValues,
+} from "../components/AthleteProfileFields";
 
 interface ParentOverview {
   student: Student;
@@ -52,14 +62,25 @@ export function ParentPortalPage() {
   const [data, setData] = useState<ParentOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<
-    "jadwal" | "kehadiran" | "spp" | "rapor" | "grafik"
+    "jadwal" | "kehadiran" | "spp" | "rapor" | "grafik" | "biodata"
   >("jadwal");
   const [receiptItem, setReceiptItem] = useState<SppPayment | null>(null);
   const [strokeFilter, setStrokeFilter] = useState("Gaya Bebas");
+  const [profileForm, setProfileForm] = useState<AthleteProfileValues | null>(
+    null
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     apiFetch<ParentOverview>("/api/parent/overview")
-      .then((res) => setData(res))
+      .then((res) => {
+        setData(res);
+        setProfileForm(studentToProfileValues(res.student));
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -72,25 +93,79 @@ export function ParentPortalPage() {
   }
 
   const { student } = data;
+  const profileComplete = isAthleteProfileComplete(student);
   const chartRecs = data.competitions.filter(
     (c) => strokeFilter === "all" || c.stroke === strokeFilter
   );
 
+  async function handleSaveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (!profileForm) return;
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      const res = await apiFetch<{ student: Student }>("/api/parent/profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          name: profileForm.name,
+          nickname: profileForm.nickname,
+          gender: profileForm.gender,
+          birth_place: profileForm.birthPlace,
+          birth_date: profileForm.birthDate,
+          address: profileForm.address,
+          school_origin: profileForm.schoolOrigin,
+          school_grade: profileForm.schoolGrade,
+          shirt_size: profileForm.shirtSize,
+          has_swimming_course: profileForm.hasSwimmingCourse,
+          training_location: profileForm.trainingLocation,
+          student_photo: profileForm.studentPhoto,
+          parent_name: profileForm.parentName,
+          parent_phone: profileForm.parentPhone,
+        }),
+      });
+      setData((prev) => (prev ? { ...prev, student: res.student } : prev));
+      setProfileForm(studentToProfileValues(res.student));
+      setProfileFeedback({
+        type: "ok",
+        text: "Kelengkapan data atlet berhasil disimpan.",
+      });
+    } catch (err) {
+      setProfileFeedback({
+        type: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Gagal menyimpan kelengkapan data atlet.",
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header Profil Anak */}
-      <div className="rounded-2xl bg-gradient-to-r from-cyan-700 via-cyan-600 to-blue-600 p-6 text-white shadow-lg">
+      {/* Header Profil Atlet */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#153c78] to-[#0097b2] p-6 text-white shadow-lg">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-brand text-xs font-bold uppercase tracking-wider text-cyan-100">
-              Portal Orang Tua — TIRTA SANI GEMILANG
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold">{student.name}</h1>
-            <p className="mt-1 text-sm text-cyan-50/90">
-              NIS: {student.nis} • Kelas {student.class_name} ({student.level_name})
-              • Status:{" "}
-              <strong className="uppercase">{student.membership_status}</strong>
-            </p>
+          <div className="flex items-center gap-4">
+            {student.student_photo && (
+              <img
+                src={student.student_photo}
+                alt={`Foto ${student.name}`}
+                className="h-16 w-14 shrink-0 rounded-xl border-2 border-white/40 object-cover bg-white"
+              />
+            )}
+            <div>
+              <p className="font-brand text-xs font-bold uppercase tracking-wider text-cyan-100">
+                Portal Atlet & Orang Tua - TIRTA SANI GEMILANG
+              </p>
+              <h1 className="mt-1 text-2xl font-extrabold">{student.name}</h1>
+              <p className="mt-1 text-sm text-cyan-50/90">
+                NIS: {student.nis} • Kelas {student.class_name} (
+                {student.training_location || student.level_name}) • Status:{" "}
+                <strong className="uppercase">{student.membership_status}</strong>
+              </p>
+            </div>
           </div>
           <div className="flex gap-3 text-center">
             <div className="rounded-xl bg-white/15 px-4 py-2 backdrop-blur-xs">
@@ -107,33 +182,77 @@ export function ParentPortalPage() {
         </div>
       </div>
 
+      {!profileComplete && tab !== "biodata" && (
+        <div
+          role="status"
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle
+              className="mt-0.5 h-5 w-5 shrink-0 text-amber-800"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm font-extrabold text-amber-900">
+                Kelengkapan Data Atlet Belum Terisi Penuh
+              </p>
+              <p className="mt-0.5 text-xs text-amber-800">
+                Mohon lengkapi biodata atlet (tempat & tanggal lahir, alamat,
+                asal sekolah, ukuran kaos, foto atlet, serta kontak orang
+                tua/wali).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTab("biodata")}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#153c78] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0f2d5c]"
+          >
+            Lengkapi Data Atlet
+          </button>
+        </div>
+      )}
+
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
           { id: "jadwal", label: "Jadwal Latihan", icon: Calendar },
-          { id: "kehadiran", label: "Kehadiran Anak", icon: CalendarCheck },
+          { id: "kehadiran", label: "Kehadiran Atlet", icon: CalendarCheck },
           { id: "spp", label: "Tagihan & Kuitansi", icon: CreditCard },
           { id: "rapor", label: "Rapor Digital", icon: FileText },
           { id: "grafik", label: "Grafik & Kejuaraan", icon: Trophy },
+          { id: "biodata", label: "Kelengkapan Data Atlet", icon: UserCog },
         ].map((t) => {
           const Icon = t.icon;
+          const showBadge = t.id === "biodata" && !profileComplete;
           return (
             <button
               key={t.id}
               type="button"
               onClick={() =>
                 setTab(
-                  t.id as "jadwal" | "kehadiran" | "spp" | "rapor" | "grafik"
+                  t.id as
+                    | "jadwal"
+                    | "kehadiran"
+                    | "spp"
+                    | "rapor"
+                    | "grafik"
+                    | "biodata"
                 )
               }
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
                 tab === t.id
-                  ? "bg-cyan-600 text-white shadow-xs"
+                  ? "bg-[#153c78] text-white shadow-xs"
                   : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              {t.label}
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{t.label}</span>
+              {showBadge && (
+                <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-900">
+                  Belum Lengkap
+                </span>
+              )}
             </button>
           );
         })}
@@ -372,6 +491,73 @@ export function ParentPortalPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {tab === "biodata" && profileForm && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Kelengkapan Data Atlet
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Lengkapi data sesuai kolom formulir resmi Tirta Sani Gemilang
+                (tidak termasuk nomor HP pribadi atlet).
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-bold text-slate-700">
+                NIS: {student.nis}
+              </span>
+              <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-bold text-sky-800">
+                Kelas: {student.class_name}
+              </span>
+            </div>
+          </div>
+
+          {profileFeedback && (
+            <div
+              role="status"
+              className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+                profileFeedback.type === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+              }`}
+            >
+              {profileFeedback.type === "ok" && (
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{profileFeedback.text}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveProfile} className="mt-5 space-y-6">
+            <AthleteProfileFields
+              idPrefix="parent-profile"
+              values={profileForm}
+              requireComplete
+              onPhotoError={(msg) =>
+                setProfileFeedback({ type: "err", text: msg })
+              }
+              onChange={(patch) =>
+                setProfileForm((prev) => (prev ? { ...prev, ...patch } : prev))
+              }
+            />
+
+            <div className="flex justify-end border-t border-slate-200 pt-4">
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#153c78] px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#0f2d5c] disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                {savingProfile
+                  ? "Menyimpan..."
+                  : "Simpan Kelengkapan Data Atlet"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -114,8 +114,16 @@ function initSchema(db: DatabaseSync): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nis TEXT UNIQUE NOT NULL,
       name TEXT NOT NULL,
+      nickname TEXT NOT NULL DEFAULT '',
       gender TEXT NOT NULL CHECK(gender IN ('L', 'P')) DEFAULT 'L',
+      birth_place TEXT NOT NULL DEFAULT '',
       birth_date TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      school_origin TEXT NOT NULL DEFAULT '',
+      school_grade TEXT NOT NULL DEFAULT '',
+      shirt_size TEXT NOT NULL DEFAULT '',
+      has_swimming_course TEXT NOT NULL DEFAULT '',
+      student_photo TEXT NOT NULL DEFAULT '',
       parent_name TEXT NOT NULL DEFAULT '',
       parent_phone TEXT NOT NULL DEFAULT '',
       class_id INTEGER NOT NULL REFERENCES classes(id),
@@ -323,6 +331,14 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "students", "learning_period", "TEXT NOT NULL DEFAULT 'Periode 2 / 2026'");
   addColumnIfMissing(db, "students", "level_name", "TEXT NOT NULL DEFAULT 'Pemula 1'");
   addColumnIfMissing(db, "students", "training_location", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "nickname", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "birth_place", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "address", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "school_origin", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "school_grade", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "shirt_size", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "students", "student_photo", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "students", "membership_status", "TEXT NOT NULL DEFAULT 'aktif'");
 
   addColumnIfMissing(db, "coach_attendance", "class_id", "INTEGER");

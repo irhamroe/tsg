@@ -60,27 +60,54 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     const a = await request("POST", "/api/auth/login", {
       username: "admin",
       password: "admin123",
+      portal: "admin",
     });
     assert.equal(a.status, 200);
     assert.equal(a.data.user.role, "admin");
     adminToken = a.data.token;
 
+    // Admin cannot log in via /portal-tsg (member portal)
+    const adminWrongPortal = await request("POST", "/api/auth/login", {
+      username: "admin",
+      password: "admin123",
+      portal: "member",
+    });
+    assert.equal(adminWrongPortal.status, 403);
+
     const c = await request("POST", "/api/auth/login", {
       username: "muhajir01",
       password: "123456",
+      portal: "member",
     });
     assert.equal(c.status, 200);
     assert.equal(c.data.user.role, "coach");
     coachToken = c.data.token;
 
+    // Coach cannot log in via /tsg-sc (admin portal)
+    const coachWrongPortal = await request("POST", "/api/auth/login", {
+      username: "muhajir01",
+      password: "123456",
+      portal: "admin",
+    });
+    assert.equal(coachWrongPortal.status, 403);
+
     const p = await request("POST", "/api/auth/login", {
       username: "ahmad02",
       password: "123456",
+      portal: "member",
     });
     assert.equal(p.status, 200);
     assert.equal(p.data.user.role, "parent");
     assert.ok(p.data.user.student_id > 0);
     parentToken = p.data.token;
+
+    // Athlete/parent cannot log in via /tsg-sc (admin portal)
+    const parentWrongPortal = await request("POST", "/api/auth/login", {
+      username: "ahmad02",
+      password: "123456",
+      portal: "admin",
+    });
+    assert.equal(parentWrongPortal.status, 403);
 
     const coachesRes = await request("GET", "/api/coaches", null, adminToken);
     assert.equal(coachesRes.data.coaches.length, 13);
@@ -261,6 +288,34 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.ok(Array.isArray(overview.data.payments));
     assert.ok(Array.isArray(overview.data.reports));
     assert.ok(Array.isArray(overview.data.competitions));
+
+    // Parent/athlete updates own profile completeness fields
+    const profRes = await request(
+      "PUT",
+      "/api/parent/profile",
+      {
+        name: overview.data.student.name,
+        nickname: "Ahmad",
+        gender: "L",
+        birth_place: "Malang",
+        birth_date: "2014-03-15",
+        address: "Jl. Ijen No. 10, Malang",
+        school_origin: "SDN Klojen 1",
+        school_grade: "Kelas 5 SD",
+        shirt_size: "M Anak",
+        has_swimming_course: "Sudah pernah",
+        training_location: "Pusdik",
+        student_photo: "data:image/png;base64,iVBORw0KGgo=",
+        parent_name: "Hendra Al Faqih",
+        parent_phone: "081234560000",
+      },
+      parentToken
+    );
+    assert.equal(profRes.status, 200);
+    assert.equal(profRes.data.student.nickname, "Ahmad");
+    assert.equal(profRes.data.student.birth_place, "Malang");
+    assert.equal(profRes.data.student.shirt_size, "M Anak");
+    assert.equal(profRes.data.student.parent_name, "Hendra Al Faqih");
 
     // Parent cannot access SPP admin or CMS
     const sppDeny = await request("GET", "/api/spp", null, parentToken);

@@ -5,15 +5,21 @@ import { apiFetch, ApiError } from "../lib/api";
 import type { User } from "../types";
 
 interface LoginPageProps {
+  portalMode: "admin" | "member";
   onSuccess: (user: User) => void;
   onBackToWebsite: () => void;
 }
 
-export function LoginPage({ onSuccess, onBackToWebsite }: LoginPageProps) {
+export function LoginPage({
+  portalMode,
+  onSuccess,
+  onBackToWebsite,
+}: LoginPageProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const isAdminPortal = portalMode === "admin";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -22,7 +28,7 @@ export function LoginPage({ onSuccess, onBackToWebsite }: LoginPageProps) {
     try {
       const res = await apiFetch<{ user: User }>("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, portal: portalMode }),
       });
       onSuccess(res.user);
     } catch (err) {
@@ -54,8 +60,19 @@ export function LoginPage({ onSuccess, onBackToWebsite }: LoginPageProps) {
           <p className="font-brand-sub mt-0.5 text-[10px] font-bold uppercase text-slate-500">
             SWIMMING CLUB
           </p>
-          <p className="mt-2 text-sm text-slate-500">
-            Masuk sebagai Admin, Pelatih, atau Orang Tua Siswa
+          <span
+            className={`mt-3 inline-block rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+              isAdminPortal
+                ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
+                : "bg-sky-50 text-sky-800 border border-sky-200"
+            }`}
+          >
+            {isAdminPortal ? "Portal Admin" : "Portal Atlet & Pelatih"}
+          </span>
+          <p className="mt-2 text-sm text-slate-600">
+            {isAdminPortal
+              ? "Masuk khusus Admin Club Renang Tirta Sani Gemilang"
+              : "Masuk sebagai Atlet / Orang Tua atau Pelatih"}
           </p>
         </div>
 
@@ -106,13 +123,18 @@ export function LoginPage({ onSuccess, onBackToWebsite }: LoginPageProps) {
             disabled={loading}
             className="w-full rounded-xl bg-gradient-to-r from-[#153c78] to-[#0097b2] py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-600/25 hover:opacity-95 disabled:opacity-60 cursor-pointer"
           >
-            {loading ? "Memproses..." : "Masuk ke Portal"}
+            {loading
+              ? "Memproses..."
+              : isAdminPortal
+              ? "Masuk ke Panel Admin"
+              : "Masuk ke Portal"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          Hubungi Admin Tirta Sani Gemilang apabila lupa username atau password
-          akun Anda.
+        <p className="mt-6 text-center text-xs text-slate-500">
+          {isAdminPortal
+            ? "Gunakan akun Administrator Tirta Sani Gemilang yang terdaftar."
+            : "Hubungi Admin Tirta Sani Gemilang apabila lupa username atau password akun Anda."}
         </p>
       </div>
     </div>

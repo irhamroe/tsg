@@ -46,8 +46,16 @@ export interface Student {
   id: number;
   nis: string;
   name: string;
+  nickname?: string;
   gender: "L" | "P";
+  birth_place?: string;
   birth_date: string;
+  address?: string;
+  school_origin?: string;
+  school_grade?: string;
+  shirt_size?: string;
+  has_swimming_course?: string;
+  student_photo?: string;
   parent_name: string;
   parent_phone: string;
   class_id: number;

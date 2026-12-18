@@ -20,12 +20,30 @@ import type {
   SwimClass,
   User,
 } from "../types";
+import {
+  AthleteProfileFields,
+  TRAINING_LOCATION_OPTIONS,
+  isAthleteProfileComplete,
+  studentToProfileValues,
+  type AthleteProfileValues,
+} from "../components/AthleteProfileFields";
 
-const TRAINING_LOCATION_OPTIONS = [
-  "Hotel Bwalk",
-  "Pusdik",
-  "Tlogomas",
-];
+const EMPTY_PROFILE_VALUES: AthleteProfileValues = {
+  name: "",
+  nickname: "",
+  gender: "L",
+  birthPlace: "",
+  birthDate: "",
+  address: "",
+  schoolOrigin: "",
+  schoolGrade: "",
+  shirtSize: "M Anak",
+  hasSwimmingCourse: "",
+  trainingLocation: "Pusdik",
+  studentPhoto: "",
+  parentName: "",
+  parentPhone: "",
+};
 
 export function StudentsPage({ user }: { user: User }) {
   const [students, setStudents] = useState<Student[]>([]);
@@ -42,16 +60,12 @@ export function StudentsPage({ user }: { user: User }) {
   // Create/Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Student | null>(null);
-  const [name, setName] = useState("");
+  const [profileValues, setProfileValues] =
+    useState<AthleteProfileValues>(EMPTY_PROFILE_VALUES);
   const [nis, setNis] = useState("");
-  const [gender, setGender] = useState<"L" | "P">("L");
-  const [birthDate, setBirthDate] = useState("");
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
   const [classId, setClassId] = useState<number>(0);
   const [learningPeriod, setLearningPeriod] = useState("Periode 2027");
   const [levelName, setLevelName] = useState("Pemula");
-  const [trainingLocation, setTrainingLocation] = useState("Pusdik");
   const [membershipStatus, setMembershipStatus] =
     useState<MembershipStatus>("aktif");
   const [joinDate, setJoinDate] = useState(todayYmd());
@@ -108,16 +122,11 @@ export function StudentsPage({ user }: { user: User }) {
 
   function openCreate() {
     setEditing(null);
-    setName("");
+    setProfileValues(EMPTY_PROFILE_VALUES);
     setNis("");
-    setGender("L");
-    setBirthDate("");
-    setParentName("");
-    setParentPhone("");
     setClassId(classes[0]?.id || 0);
     setLearningPeriod("Periode 2027");
     setLevelName("Pemula");
-    setTrainingLocation("Pusdik");
     setMembershipStatus("aktif");
     setJoinDate(todayYmd());
     setNotes("");
@@ -128,16 +137,11 @@ export function StudentsPage({ user }: { user: User }) {
 
   function openEdit(s: Student) {
     setEditing(s);
-    setName(s.name);
+    setProfileValues(studentToProfileValues(s));
     setNis(s.nis);
-    setGender(s.gender);
-    setBirthDate(s.birth_date || "");
-    setParentName(s.parent_name || "");
-    setParentPhone(s.parent_phone || "");
     setClassId(s.class_id);
     setLearningPeriod(s.learning_period || "Periode 2027");
     setLevelName(s.level_name || "Pemula");
-    setTrainingLocation(s.training_location || "");
     setMembershipStatus(s.membership_status || "aktif");
     setJoinDate(s.join_date || todayYmd());
     setNotes(s.notes || "");
@@ -153,15 +157,23 @@ export function StudentsPage({ user }: { user: User }) {
     try {
       const payload = {
         nis: nis.trim() || undefined,
-        name,
-        gender,
-        birth_date: birthDate,
-        parent_name: parentName,
-        parent_phone: parentPhone,
+        name: profileValues.name,
+        nickname: profileValues.nickname,
+        gender: profileValues.gender,
+        birth_place: profileValues.birthPlace,
+        birth_date: profileValues.birthDate,
+        address: profileValues.address,
+        school_origin: profileValues.schoolOrigin,
+        school_grade: profileValues.schoolGrade,
+        shirt_size: profileValues.shirtSize,
+        has_swimming_course: profileValues.hasSwimmingCourse,
+        student_photo: profileValues.studentPhoto,
+        parent_name: profileValues.parentName,
+        parent_phone: profileValues.parentPhone,
         class_id: Number(classId),
         learning_period: learningPeriod,
         level_name: levelName,
-        training_location: trainingLocation,
+        training_location: profileValues.trainingLocation,
         membership_status: membershipStatus,
         join_date: joinDate,
         notes,
@@ -173,20 +185,26 @@ export function StudentsPage({ user }: { user: User }) {
           method: "PUT",
           body: JSON.stringify(payload),
         });
-        setToast({ type: "ok", text: `Data siswa ${name} diperbarui.` });
+        setToast({
+          type: "ok",
+          text: `Data atlet ${profileValues.name} diperbarui.`,
+        });
       } else {
         await apiFetch("/api/students", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        setToast({ type: "ok", text: `Siswa baru ${name} berhasil ditambahkan.` });
+        setToast({
+          type: "ok",
+          text: `Atlet baru ${profileValues.name} berhasil ditambahkan.`,
+        });
       }
       setModalOpen(false);
       await loadData();
     } catch (err) {
       setToast({
         type: "err",
-        text: err instanceof ApiError ? err.message : "Gagal menyimpan data siswa.",
+        text: err instanceof ApiError ? err.message : "Gagal menyimpan data atlet.",
       });
     } finally {
       setSaving(false);
@@ -415,10 +433,34 @@ export function StudentsPage({ user }: { user: User }) {
               students.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3">
-                    <p className="font-bold text-slate-900">{s.name}</p>
-                    <p className="font-mono text-xs text-slate-500">
-                      {s.nis} • {s.learning_period}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      {s.student_photo && (
+                        <img
+                          src={s.student_photo}
+                          alt={s.name}
+                          className="h-10 w-9 shrink-0 rounded-lg border border-slate-200 object-cover"
+                        />
+                      )}
+                      <div>
+                        <p className="font-bold text-slate-900">{s.name}</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-xs text-slate-500">
+                            {s.nis} • {s.learning_period}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              isAthleteProfileComplete(s)
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {isAthleteProfileComplete(s)
+                              ? "Data Lengkap"
+                              : "Belum Lengkap"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -527,10 +569,10 @@ export function StudentsPage({ user }: { user: User }) {
       {/* Modal Tambah / Edit Siswa */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-base font-bold text-slate-900">
-                {editing ? "Edit Data Siswa" : "Tambah Siswa Baru"}
+                {editing ? "Edit Data Atlet" : "Tambah Atlet Baru"}
               </h3>
               <button
                 type="button"
@@ -541,174 +583,105 @@ export function StudentsPage({ user }: { user: User }) {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Nama Lengkap *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
+            <form onSubmit={handleSubmit} className="mt-4 space-y-5">
+              {/* Bagian Administrasi Klub */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                  Administrasi Klub
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      NIS (Otomatis jika kosong)
+                    </label>
+                    <input
+                      type="text"
+                      value={nis}
+                      onChange={(e) => setNis(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Periode Pembelajaran
+                    </label>
+                    <input
+                      type="text"
+                      value={learningPeriod}
+                      onChange={(e) => setLearningPeriod(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    NIS (Otomatis jika kosong)
-                  </label>
-                  <input
-                    type="text"
-                    value={nis}
-                    onChange={(e) => setNis(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Kategori Kelas *
+                    </label>
+                    <select
+                      required
+                      value={classId}
+                      onChange={(e) => setClassId(Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    >
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({formatRupiah(c.monthly_fee)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Level Saat Ini
+                    </label>
+                    <input
+                      type="text"
+                      value={levelName}
+                      onChange={(e) => setLevelName(e.target.value)}
+                      placeholder="Pemula / Prestasi"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Keanggotaan
+                    </label>
+                    <select
+                      value={membershipStatus}
+                      onChange={(e) =>
+                        setMembershipStatus(e.target.value as MembershipStatus)
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    >
+                      <option value="aktif">Aktif</option>
+                      <option value="cuti">Cuti</option>
+                      <option value="nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Kategori Kelas *
-                  </label>
-                  <select
-                    required
-                    value={classId}
-                    onChange={(e) => setClassId(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  >
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({formatRupiah(c.monthly_fee)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Level Saat Ini
-                  </label>
-                  <input
-                    type="text"
-                    value={levelName}
-                    onChange={(e) => setLevelName(e.target.value)}
-                    placeholder="Pemula 1 / Prestasi"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Keanggotaan
-                  </label>
-                  <select
-                    value={membershipStatus}
-                    onChange={(e) =>
-                      setMembershipStatus(e.target.value as MembershipStatus)
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  >
-                    <option value="aktif">Aktif</option>
-                    <option value="cuti">Cuti</option>
-                    <option value="nonaktif">Nonaktif</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Tempat Latihan
-                  </label>
-                  <select
-                    value={trainingLocation}
-                    onChange={(e) => setTrainingLocation(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  >
-                    <option value="">Belum ditentukan</option>
-                    {TRAINING_LOCATION_OPTIONS.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Periode Pembelajaran
-                  </label>
-                  <input
-                    type="text"
-                    value={learningPeriod}
-                    onChange={(e) => setLearningPeriod(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Jenis Kelamin
-                  </label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as "L" | "P")}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  >
-                    <option value="L">Putra</option>
-                    <option value="P">Putri</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Tanggal Lahir
-                  </label>
-                  <input
-                    type="date"
-                    value={birthDate}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Nama Orang Tua / Wali
-                  </label>
-                  <input
-                    type="text"
-                    value={parentName}
-                    onChange={(e) => setParentName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    No. WhatsApp Wali
-                  </label>
-                  <input
-                    type="text"
-                    value={parentPhone}
-                    onChange={(e) => setParentPhone(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                  />
-                </div>
-              </div>
+              <AthleteProfileFields
+                idPrefix="admin-student"
+                values={profileValues}
+                onPhotoError={(msg) => setToast({ type: "err", text: msg })}
+                onChange={(patch) =>
+                  setProfileValues((prev) => ({ ...prev, ...patch }))
+                }
+              />
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
                 <p className="text-xs font-bold uppercase text-slate-600">
-                  Akun Login Portal Orang Tua (Opsional)
+                  Akun Login Atlet / Orang Tua (Opsional)
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <input
                     type="text"
                     value={parentUsername}
                     onChange={(e) => setParentUsername(e.target.value)}
-                    placeholder="Username (misal: ortu_raka)"
+                    placeholder="Username login atlet"
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
                   />
                   <input
@@ -736,9 +709,9 @@ export function StudentsPage({ user }: { user: User }) {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
+                  className="rounded-xl bg-[#153c78] px-4 py-2 text-sm font-bold text-white hover:bg-[#0f2d5c] disabled:opacity-60 cursor-pointer"
                 >
-                  {saving ? "Menyimpan..." : "Simpan Siswa"}
+                  {saving ? "Menyimpan..." : "Simpan Data Atlet"}
                 </button>
               </div>
             </form>

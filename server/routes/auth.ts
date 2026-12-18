@@ -64,9 +64,10 @@ interface DbUserRow {
 }
 
 router.post("/login", (req, res) => {
-  const { username, password } = req.body as {
+  const { username, password, portal } = req.body as {
     username?: string;
     password?: string;
+    portal?: "admin" | "member";
   };
 
   if (!username?.trim() || !password) {
@@ -93,6 +94,22 @@ router.post("/login", (req, res) => {
   if (!row || row.active !== 1 || !verifyPassword(password, row.password_hash)) {
     recordFailedLogin(attemptKey);
     res.status(401).json({ error: "Username atau password salah." });
+    return;
+  }
+
+  if (portal === "admin" && row.role !== "admin") {
+    res.status(403).json({
+      error:
+        "Halaman ini khusus login Admin. Akun Atlet dan Pelatih silakan masuk melalui /portal-tsg.",
+    });
+    return;
+  }
+
+  if (portal === "member" && row.role === "admin") {
+    res.status(403).json({
+      error:
+        "Halaman ini khusus login Atlet dan Pelatih. Akun Admin silakan masuk melalui /tsg-sc.",
+    });
     return;
   }
 

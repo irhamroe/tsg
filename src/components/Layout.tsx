@@ -89,7 +89,7 @@ export function Layout({
     {
       kind: "item",
       id: "parent-portal",
-      label: "Portal Orang Tua",
+      label: "Portal Atlet & Ortu",
       icon: LayoutDashboard,
       roles: ["parent"],
     },
@@ -262,7 +262,7 @@ export function Layout({
       ? "Admin"
       : user.role === "coach"
       ? "Pelatih"
-      : "Orang Tua";
+      : "Atlet / Ortu";
 
   const handleSelect = (page: NavPage) => {
     onNavigate(page);

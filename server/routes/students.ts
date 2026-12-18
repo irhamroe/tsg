@@ -107,8 +107,16 @@ router.post("/", requireRole("admin"), (req, res) => {
   const {
     nis,
     name,
+    nickname,
     gender,
+    birth_place,
     birth_date,
+    address,
+    school_origin,
+    school_grade,
+    shirt_size,
+    has_swimming_course,
+    student_photo,
     parent_name,
     parent_phone,
     class_id,
@@ -123,8 +131,16 @@ router.post("/", requireRole("admin"), (req, res) => {
   } = req.body as {
     nis?: string;
     name?: string;
+    nickname?: string;
     gender?: "L" | "P";
+    birth_place?: string;
     birth_date?: string;
+    address?: string;
+    school_origin?: string;
+    school_grade?: string;
+    shirt_size?: string;
+    has_swimming_course?: string;
+    student_photo?: string;
     parent_name?: string;
     parent_phone?: string;
     class_id?: number;
@@ -172,15 +188,24 @@ router.post("/", requireRole("admin"), (req, res) => {
     const result = db
       .prepare(
         `INSERT INTO students
-         (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
+         (nis, name, nickname, gender, birth_place, birth_date, address, school_origin, school_grade,
+          shirt_size, has_swimming_course, student_photo, parent_name, parent_phone, class_id,
           learning_period, level_name, training_location, membership_status, join_date, active, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         finalNis,
         name.trim(),
+        (nickname || "").trim(),
         finalGender,
+        (birth_place || "").trim(),
         (birth_date || "").trim(),
+        (address || "").trim(),
+        (school_origin || "").trim(),
+        (school_grade || "").trim(),
+        (shirt_size || "").trim(),
+        (has_swimming_course || "").trim(),
+        (student_photo || "").trim(),
         (parent_name || "").trim(),
         (parent_phone || "").trim(),
         Number(class_id),
@@ -237,8 +262,16 @@ router.put("/:id", requireRole("admin"), (req, res) => {
   const {
     nis,
     name,
+    nickname,
     gender,
+    birth_place,
     birth_date,
+    address,
+    school_origin,
+    school_grade,
+    shirt_size,
+    has_swimming_course,
+    student_photo,
     parent_name,
     parent_phone,
     class_id,
@@ -254,8 +287,16 @@ router.put("/:id", requireRole("admin"), (req, res) => {
   } = req.body as {
     nis?: string;
     name?: string;
+    nickname?: string;
     gender?: "L" | "P";
+    birth_place?: string;
     birth_date?: string;
+    address?: string;
+    school_origin?: string;
+    school_grade?: string;
+    shirt_size?: string;
+    has_swimming_course?: string;
+    student_photo?: string;
     parent_name?: string;
     parent_phone?: string;
     class_id?: number;
@@ -301,15 +342,25 @@ router.put("/:id", requireRole("admin"), (req, res) => {
   try {
     db.prepare(
       `UPDATE students
-       SET nis = ?, name = ?, gender = ?, birth_date = ?, parent_name = ?,
+       SET nis = ?, name = ?, nickname = ?, gender = ?, birth_place = ?, birth_date = ?,
+           address = ?, school_origin = ?, school_grade = ?, shirt_size = ?,
+           has_swimming_course = ?, student_photo = ?, parent_name = ?,
            parent_phone = ?, class_id = ?, learning_period = ?, level_name = ?,
            training_location = ?, membership_status = ?, join_date = ?, active = ?, notes = ?
        WHERE id = ?`
     ).run(
       nis?.trim() || existing.nis,
       name.trim(),
+      (nickname || "").trim(),
       gender === "P" ? "P" : "L",
+      (birth_place || "").trim(),
       (birth_date || "").trim(),
+      (address || "").trim(),
+      (school_origin || "").trim(),
+      (school_grade || "").trim(),
+      (shirt_size || "").trim(),
+      (has_swimming_course || "").trim(),
+      (student_photo || "").trim(),
       (parent_name || "").trim(),
       (parent_phone || "").trim(),
       Number(class_id),

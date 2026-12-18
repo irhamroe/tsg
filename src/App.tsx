@@ -22,19 +22,31 @@ import { UsersAdminPage } from "./pages/UsersAdminPage";
 import { CoachHonorPage } from "./pages/CoachHonorPage";
 
 type AppView = "website" | "login" | "portal";
+type PortalScope = "admin" | "member";
 
-const PORTAL_PATH = "/portal-tsg";
+const ADMIN_PORTAL_PATH = "/tsg-sc";
+const MEMBER_PORTAL_PATH = "/portal-tsg";
 
-function isPortalPath(pathname: string): boolean {
-  const clean = pathname.replace(/\/+$/, "") || "/";
-  return clean.toLowerCase() === PORTAL_PATH;
+function getPortalScope(pathname: string): PortalScope | null {
+  const clean = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
+  if (clean === ADMIN_PORTAL_PATH) return "admin";
+  if (clean === MEMBER_PORTAL_PATH) return "member";
+  return null;
+}
+
+function isUserAllowedInScope(user: User | null, scope: PortalScope): boolean {
+  if (!user) return false;
+  return scope === "admin" ? user.role === "admin" : user.role !== "admin";
 }
 
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [portalScope, setPortalScope] = useState<PortalScope>(
+    () => getPortalScope(window.location.pathname) || "member"
+  );
   const [view, setView] = useState<AppView>(() =>
-    isPortalPath(window.location.pathname) ? "login" : "website"
+    getPortalScope(window.location.pathname) ? "login" : "website"
   );
   const [page, setPage] = useState<NavPage>("dashboard");
 
@@ -47,8 +59,10 @@ export function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      if (isPortalPath(window.location.pathname)) {
-        setView(user ? "portal" : "login");
+      const scope = getPortalScope(window.location.pathname);
+      if (scope) {
+        setPortalScope(scope);
+        setView(isUserAllowedInScope(user, scope) ? "portal" : "login");
       } else {
         setView("website");
       }
@@ -62,13 +76,17 @@ export function App() {
       .then((res) => {
         setUser(res.user);
         if (res.user.role === "parent") setPage("parent-portal");
-        if (isPortalPath(window.location.pathname)) {
-          setView("portal");
+        const scope = getPortalScope(window.location.pathname);
+        if (scope) {
+          setPortalScope(scope);
+          setView(isUserAllowedInScope(res.user, scope) ? "portal" : "login");
         }
       })
       .catch(() => {
         setUser(null);
-        if (isPortalPath(window.location.pathname)) {
+        const scope = getPortalScope(window.location.pathname);
+        if (scope) {
+          setPortalScope(scope);
           setView("login");
         }
       })
@@ -79,7 +97,9 @@ export function App() {
     await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setUser(null);
     setPage("dashboard");
-    navigateView("login", PORTAL_PATH);
+    const targetPath =
+      portalScope === "admin" ? ADMIN_PORTAL_PATH : MEMBER_PORTAL_PATH;
+    navigateView("login", targetPath);
   }
 
   if (checkingAuth) {
@@ -109,21 +129,26 @@ export function App() {
     );
   }
 
-  // 2. Login Page (khusus /portal-tsg)
-  if (view === "login" || !user) {
+  // 2. Login Page (/tsg-sc untuk Admin, /portal-tsg untuk Atlet & Pelatih)
+  if (view === "login" || !isUserAllowedInScope(user, portalScope)) {
+    const targetPath =
+      portalScope === "admin" ? ADMIN_PORTAL_PATH : MEMBER_PORTAL_PATH;
     return (
       <LoginPage
+        portalMode={portalScope}
         onBackToWebsite={() => navigateView("website", "/")}
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
           setPage(
             loggedInUser.role === "parent" ? "parent-portal" : "dashboard"
           );
-          navigateView("portal", PORTAL_PATH);
+          navigateView("portal", targetPath);
         }}
       />
     );
   }
+
+  if (!user) return null;
 
   // 3. Portal App (Admin / Pelatih / Orang Tua)
   let safePage: NavPage = page;

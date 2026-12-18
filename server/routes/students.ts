@@ -22,12 +22,14 @@ function generateNextNis(): string {
 }
 
 router.get("/", (req, res) => {
-  const { class_id, active, membership_status, q } = req.query as {
-    class_id?: string;
-    active?: string;
-    membership_status?: string;
-    q?: string;
-  };
+  const { class_id, active, membership_status, training_location, q } =
+    req.query as {
+      class_id?: string;
+      active?: string;
+      membership_status?: string;
+      training_location?: string;
+      q?: string;
+    };
   const db = getDb();
   const conditions: string[] = [];
   const params: Array<string | number> = [];
@@ -47,6 +49,10 @@ router.get("/", (req, res) => {
   if (membership_status && membership_status !== "all") {
     conditions.push("s.membership_status = ?");
     params.push(membership_status);
+  }
+  if (training_location && training_location !== "all") {
+    conditions.push("s.training_location = ?");
+    params.push(training_location);
   }
   if (q?.trim()) {
     conditions.push("(s.name LIKE ? OR s.nis LIKE ? OR s.parent_name LIKE ?)");
@@ -108,6 +114,7 @@ router.post("/", requireRole("admin"), (req, res) => {
     class_id,
     learning_period,
     level_name,
+    training_location,
     membership_status,
     join_date,
     notes,
@@ -123,6 +130,7 @@ router.post("/", requireRole("admin"), (req, res) => {
     class_id?: number;
     learning_period?: string;
     level_name?: string;
+    training_location?: string;
     membership_status?: "aktif" | "cuti" | "nonaktif";
     join_date?: string;
     notes?: string;
@@ -165,8 +173,8 @@ router.post("/", requireRole("admin"), (req, res) => {
       .prepare(
         `INSERT INTO students
          (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
-          learning_period, level_name, membership_status, join_date, active, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          learning_period, level_name, training_location, membership_status, join_date, active, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         finalNis,
@@ -176,8 +184,9 @@ router.post("/", requireRole("admin"), (req, res) => {
         (parent_name || "").trim(),
         (parent_phone || "").trim(),
         Number(class_id),
-        (learning_period || "Periode 2 / 2026").trim(),
-        (level_name || "Pemula 1").trim(),
+        (learning_period || "Periode 2027").trim(),
+        (level_name || "Pemula").trim(),
+        (training_location || "").trim(),
         memStatus,
         finalJoinDate,
         isActive,
@@ -235,6 +244,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
     class_id,
     learning_period,
     level_name,
+    training_location,
     membership_status,
     join_date,
     active,
@@ -251,6 +261,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
     class_id?: number;
     learning_period?: string;
     level_name?: string;
+    training_location?: string;
     membership_status?: "aktif" | "cuti" | "nonaktif";
     join_date?: string;
     active?: boolean | number;
@@ -292,7 +303,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
       `UPDATE students
        SET nis = ?, name = ?, gender = ?, birth_date = ?, parent_name = ?,
            parent_phone = ?, class_id = ?, learning_period = ?, level_name = ?,
-           membership_status = ?, join_date = ?, active = ?, notes = ?
+           training_location = ?, membership_status = ?, join_date = ?, active = ?, notes = ?
        WHERE id = ?`
     ).run(
       nis?.trim() || existing.nis,
@@ -302,8 +313,9 @@ router.put("/:id", requireRole("admin"), (req, res) => {
       (parent_name || "").trim(),
       (parent_phone || "").trim(),
       Number(class_id),
-      (learning_period || "Periode 2 / 2026").trim(),
-      (level_name || "Pemula 1").trim(),
+      (learning_period || "Periode 2027").trim(),
+      (level_name || "Pemula").trim(),
+      (training_location || "").trim(),
       memStatus,
       (join_date || "").trim(),
       isActive,

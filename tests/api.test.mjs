@@ -66,21 +66,35 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     adminToken = a.data.token;
 
     const c = await request("POST", "/api/auth/login", {
-      username: "budi",
-      password: "pelatih123",
+      username: "muhajir01",
+      password: "123456",
     });
     assert.equal(c.status, 200);
     assert.equal(c.data.user.role, "coach");
     coachToken = c.data.token;
 
     const p = await request("POST", "/api/auth/login", {
-      username: "ortu_raka",
-      password: "ortu123",
+      username: "ahmad02",
+      password: "123456",
     });
     assert.equal(p.status, 200);
     assert.equal(p.data.user.role, "parent");
     assert.ok(p.data.user.student_id > 0);
     parentToken = p.data.token;
+
+    const coachesRes = await request("GET", "/api/coaches", null, adminToken);
+    assert.equal(coachesRes.data.coaches.length, 13);
+
+    const studentsRes = await request("GET", "/api/students", null, adminToken);
+    assert.equal(studentsRes.data.students.length, 175);
+    assert.equal(
+      studentsRes.data.students.filter((s) => s.training_location === "Hotel Bwalk").length,
+      19
+    );
+    assert.equal(
+      studentsRes.data.students.filter((s) => s.training_location === "Tlogomas").length,
+      23
+    );
   });
 
   it("allows admin to edit CMS website content and reflects on public site", async () => {

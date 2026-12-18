@@ -664,8 +664,8 @@ router.post(
         .prepare(
           `INSERT INTO students
            (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
-            learning_period, level_name, membership_status, join_date, active, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'Periode 2 / 2026', ?, 'aktif', date('now', 'localtime'), 1, ?)`
+            learning_period, level_name, training_location, membership_status, join_date, active, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'Periode 2027', ?, ?, 'aktif', date('now', 'localtime'), 1, ?)`
         )
         .run(
           nis,
@@ -675,7 +675,8 @@ router.post(
           reg.parent_name,
           reg.parent_phone || reg.phone,
           targetClassId,
-          (level_name || "Pemula 1").trim(),
+          (level_name || "Pemula").trim(),
+          reg.training_location || "",
           noteParts.join(" | ")
         );
       const studentId = Number(stuInfo.lastInsertRowid);

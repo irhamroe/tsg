@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "./auth.js";
+import { EXCEL_ATHLETES, EXCEL_COACHES } from "./excelRosterData.js";
 
 let dbInstance: DatabaseSync | null = null;
 
@@ -120,6 +121,7 @@ function initSchema(db: DatabaseSync): void {
       class_id INTEGER NOT NULL REFERENCES classes(id),
       learning_period TEXT NOT NULL DEFAULT 'Periode 2 / 2026',
       level_name TEXT NOT NULL DEFAULT 'Pemula 1',
+      training_location TEXT NOT NULL DEFAULT '',
       membership_status TEXT NOT NULL DEFAULT 'aktif' CHECK(membership_status IN ('aktif', 'cuti', 'nonaktif')),
       join_date TEXT NOT NULL DEFAULT (date('now', 'localtime')),
       active INTEGER NOT NULL DEFAULT 1,
@@ -320,6 +322,7 @@ function migrateLegacyTables(db: DatabaseSync): void {
 
   addColumnIfMissing(db, "students", "learning_period", "TEXT NOT NULL DEFAULT 'Periode 2 / 2026'");
   addColumnIfMissing(db, "students", "level_name", "TEXT NOT NULL DEFAULT 'Pemula 1'");
+  addColumnIfMissing(db, "students", "training_location", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "students", "membership_status", "TEXT NOT NULL DEFAULT 'aktif'");
 
   addColumnIfMissing(db, "coach_attendance", "class_id", "INTEGER");
@@ -368,16 +371,93 @@ function migrateLegacyTables(db: DatabaseSync): void {
   }
 }
 
-function getTodayStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+function insertExcelRoster(
+  db: DatabaseSync,
+  cPemulaId: number,
+  cPrestasiId: number
+): void {
+  const insertCoach = db.prepare(
+    "INSERT INTO coaches (code, name, phone, specialty, assigned_class_id) VALUES (?, ?, '', ?, ?)"
+  );
+  const insertUser = db.prepare(
+    "INSERT INTO users (username, password_hash, role, name, coach_id, student_id) VALUES (?, ?, ?, ?, ?, ?)"
+  );
+  const insertStudent = db.prepare(
+    `INSERT INTO students
+     (nis, name, gender, birth_date, parent_name, parent_phone, class_id,
+      learning_period, level_name, training_location, membership_status, join_date)
+     VALUES (?, ?, 'L', '', '', '', ?, 'Periode 2027', ?, ?, 'aktif', '2027-01-01')`
+  );
 
-function getCurrentMonthStr(): string {
-  return getTodayStr().slice(0, 7);
+  // Cache password hash per distinct seed password so batch seeding 188 accounts completes in <100ms.
+  const hashCache = new Map<string, string>();
+  const getSeedHash = (pw: string) => {
+    let hashed = hashCache.get(pw);
+    if (!hashed) {
+      hashed = hashPassword(pw);
+      hashCache.set(pw, hashed);
+    }
+    return hashed;
+  };
+
+  let firstCoachId: number | null = null;
+  let secondCoachId: number | null = null;
+
+  EXCEL_COACHES.forEach((c, idx) => {
+    const isPrestasiCoach = idx < 4;
+    const assignedClassId = isPrestasiCoach ? cPrestasiId : cPemulaId;
+    const specialty = isPrestasiCoach
+      ? "Pembinaan Kelas Prestasi"
+      : "Pembinaan Kelas Pemula";
+    const coachId = Number(
+      insertCoach.run(c.code, c.name, specialty, assignedClassId)
+        .lastInsertRowid
+    );
+    if (idx === 0) firstCoachId = coachId;
+    if (idx === 1) secondCoachId = coachId;
+
+    insertUser.run(
+      c.username,
+      getSeedHash(c.password),
+      "coach",
+      c.name,
+      coachId,
+      null
+    );
+  });
+
+  EXCEL_ATHLETES.forEach((a, idx) => {
+    const nis = `TSG-2027-${String(idx + 1).padStart(3, "0")}`;
+    const classId = a.category === "prestasi" ? cPrestasiId : cPemulaId;
+    const levelName = a.category === "prestasi" ? "Prestasi" : "Pemula";
+    const sid = Number(
+      insertStudent.run(
+        nis,
+        a.name,
+        classId,
+        levelName,
+        a.training_location
+      ).lastInsertRowid
+    );
+
+    insertUser.run(
+      a.username,
+      getSeedHash(a.password),
+      "parent",
+      a.name,
+      null,
+      sid
+    );
+  });
+
+  if (firstCoachId) {
+    db.prepare(
+      "UPDATE schedules SET coach_id = ? WHERE class_id = ? AND coach_id IS NULL"
+    ).run(firstCoachId, cPrestasiId);
+    db.prepare(
+      "UPDATE schedules SET coach_id = ? WHERE class_id = ? AND coach_id IS NULL"
+    ).run(secondCoachId || firstCoachId, cPemulaId);
+  }
 }
 
 function seedIfEmpty(db: DatabaseSync): void {
@@ -414,194 +494,15 @@ function seedIfEmpty(db: DatabaseSync): void {
       ).lastInsertRowid
     );
 
-    const insertCoach = db.prepare(
-      "INSERT INTO coaches (code, name, phone, specialty, assigned_class_id) VALUES (?, ?, ?, ?, ?)"
-    );
-    const coachBudi = Number(
-      insertCoach.run(
-        "PLT-001",
-        "Budi Santoso, S.Pd",
-        "081234567801",
-        "Pembinaan Prestasi & Gaya Kupu-Kupu",
-        cPrestasi
-      ).lastInsertRowid
-    );
-    const coachSari = Number(
-      insertCoach.run(
-        "PLT-002",
-        "Sari Wulandari",
-        "081234567802",
-        "Kelas Pemula & Pengenalan Air Anak",
-        cPemula
-      ).lastInsertRowid
-    );
-    const coachAndi = Number(
-      insertCoach.run(
-        "PLT-003",
-        "Andi Pratama",
-        "081234567803",
-        "Kelas Pemula & Teknik Gaya Dada",
-        cPemula
-      ).lastInsertRowid
-    );
+    db.prepare(
+      "INSERT INTO users (username, password_hash, role, name, coach_id, student_id) VALUES (?, ?, 'admin', ?, NULL, NULL)"
+    ).run("admin", hashPassword("admin123"), "Admin Tirta Sani Gemilang");
 
-    const insertUser = db.prepare(
-      "INSERT INTO users (username, password_hash, role, name, coach_id, student_id) VALUES (?, ?, ?, ?, ?, ?)"
-    );
-    const adminId = Number(
-      insertUser.run(
-        "admin",
-        hashPassword("admin123"),
-        "admin",
-        "Pengurus Tirta Sani Gemilang",
-        null,
-        null
-      ).lastInsertRowid
-    );
-    insertUser.run("budi", hashPassword("pelatih123"), "coach", "Budi Santoso, S.Pd", coachBudi, null);
-    insertUser.run("sari", hashPassword("pelatih123"), "coach", "Sari Wulandari", coachSari, null);
-    insertUser.run("andi", hashPassword("pelatih123"), "coach", "Andi Pratama", coachAndi, null);
+    insertExcelRoster(db, cPemula, cPrestasi);
 
-    const insertStudent = db.prepare(
-      `INSERT INTO students
-       (nis, name, gender, birth_date, parent_name, parent_phone, class_id, learning_period, level_name, membership_status, join_date)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-
-    const studentsData: Array<
-      [string, string, "L" | "P", string, string, string, number, number, string, "aktif" | "cuti"]
-    > = [
-      ["TSG-2026-001", "Raka Mahendra", "L", "2015-04-12", "Hendra Wijaya", "081311223301", cPrestasi, 500000, "Prestasi Junior", "aktif"],
-      ["TSG-2026-002", "Nabila Putri Azzahra", "P", "2016-08-21", "Ratna Dewi", "081311223302", cPrestasi, 500000, "Prestasi Junior", "aktif"],
-      ["TSG-2026-003", "Dimas Aditya", "L", "2017-01-15", "Agus Salim", "081311223303", cPemula, 250000, "Pemula 3", "aktif"],
-      ["TSG-2026-004", "Kayla Ramadhani", "P", "2017-09-03", "Siti Aminah", "081311223304", cPemula, 250000, "Pemula 2", "aktif"],
-      ["TSG-2026-005", "Fajar Nugroho", "L", "2018-05-19", "Bambang Nugroho", "081311223305", cPemula, 250000, "Pemula 3", "aktif"],
-      ["TSG-2026-006", "Alya Kartika", "P", "2019-02-11", "Dian Permata", "081311223306", cPemula, 250000, "Pemula 1", "aktif"],
-      ["TSG-2026-007", "Zidan Alfarizi", "L", "2018-11-28", "Rizky Fauzan", "081311223307", cPemula, 250000, "Pemula 2", "cuti"],
-      ["TSG-2026-008", "Clarissa Tan", "P", "2014-07-07", "Melani Tan", "081311223308", cPrestasi, 500000, "Prestasi Senior", "aktif"],
-    ];
-
-    const today = getTodayStr();
-    const month = getCurrentMonthStr();
-    const monthCompact = month.replace("-", "");
-
-    const insertStudentAtt = db.prepare(
-      "INSERT INTO student_attendance (student_id, class_id, date, status, notes, recorded_by) VALUES (?, ?, ?, ?, ?, ?)"
-    );
-    const insertSpp = db.prepare(
-      `INSERT INTO spp_payments
-       (invoice_no, receipt_no, student_id, class_id, billing_month, bill_type, amount, paid_amount, status, payment_method, paid_at, notes, recorded_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-
-    let firstStudentId = 0;
-    studentsData.forEach(
-      ([nis, name, gender, birthDate, parentName, parentPhone, classId, fee, levelName, memStatus], idx) => {
-        const sid = Number(
-          insertStudent.run(
-            nis,
-            name,
-            gender,
-            birthDate,
-            parentName,
-            parentPhone,
-            classId,
-            "Periode 2 / 2026",
-            levelName,
-            memStatus,
-            `${month}-01`
-          ).lastInsertRowid
-        );
-        if (idx === 0) firstStudentId = sid;
-
-        if (idx < 6) {
-          const statuses = ["hadir", "hadir", "hadir", "izin", "hadir", "sakit"] as const;
-          insertStudentAtt.run(
-            sid,
-            classId,
-            today,
-            statuses[idx],
-            statuses[idx] === "izin" ? "Acara keluarga" : statuses[idx] === "sakit" ? "Demam ringan" : "Latihan rutin",
-            adminId
-          );
-        }
-
-        const seq = String(idx + 1).padStart(4, "0");
-        const invoiceNo = `INV-${monthCompact}-${seq}`;
-        const isCuti = memStatus === "cuti";
-        const billAmount = isCuti ? 50000 : fee;
-        const billType = isCuti ? "cuti" : "reguler";
-
-        if (idx < 4) {
-          insertSpp.run(
-            invoiceNo,
-            `KW-${monthCompact}-${seq}`,
-            sid,
-            classId,
-            month,
-            billType,
-            billAmount,
-            billAmount,
-            "lunas",
-            idx % 2 === 0 ? "transfer" : "tunai",
-            `${month}-05 10:15:00`,
-            "Pembayaran SPP tepat waktu",
-            adminId
-          );
-        } else if (idx === 4) {
-          insertSpp.run(
-            invoiceNo,
-            null,
-            sid,
-            classId,
-            month,
-            billType,
-            billAmount,
-            150000,
-            "sebagian",
-            "tunai",
-            `${month}-10 16:00:00`,
-            "Cicilan tahap 1",
-            adminId
-          );
-        } else {
-          insertSpp.run(
-            invoiceNo,
-            null,
-            sid,
-            classId,
-            month,
-            billType,
-            billAmount,
-            0,
-            "belum_lunas",
-            "",
-            "",
-            isCuti ? "Tagihan Charge Cuti" : "",
-            adminId
-          );
-        }
-      }
-    );
-
-    if (firstStudentId > 0) {
-      insertUser.run(
-        "ortu_raka",
-        hashPassword("ortu123"),
-        "parent",
-        "Hendra Wijaya (Wali Raka)",
-        null,
-        firstStudentId
-      );
-    }
-
-    const insertCoachAtt = db.prepare(
-      `INSERT INTO coach_attendance
-       (coach_id, class_id, location, date, status, check_in_time, session_topic, notes, recorded_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    insertCoachAtt.run(coachBudi, cPrestasi, "Kolam Renang Tirta Sani (50m)", today, "hadir", "15:15", "Drill kecepatan & start blok", "Hadir tepat waktu", adminId);
-    insertCoachAtt.run(coachSari, cPemula, "Kolam Renang Tirta Sani (25m)", today, "hadir", "15:20", "Latihan pernapasan & kaki bebas", "Hadir tepat waktu", adminId);
+    db.prepare(
+      "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('excel_roster_2027_v1', '1')"
+    ).run();
 
     db.exec("COMMIT");
   } catch (err) {
@@ -612,11 +513,11 @@ function seedIfEmpty(db: DatabaseSync): void {
 
 function seedExtendedModules(db: DatabaseSync): void {
   // 1. Site Settings (CMS Company Profile)
-  const settingsCnt = db
-    .prepare("SELECT COUNT(*) as cnt FROM site_settings")
-    .get() as { cnt: number };
+  const hasClubName = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'club_name'")
+    .get() as { value: string } | undefined;
 
-  if (settingsCnt.cnt === 0) {
+  if (!hasClubName) {
     const defaults: Record<string, string> = {
       club_name: "Tirta Sani Gemilang",
       tagline: "Mencetak Perenang Tangguh, Berkarakter, dan Berprestasi",
@@ -767,24 +668,46 @@ function seedExtendedModules(db: DatabaseSync): void {
     );
   }
 
-  // 3. Ensure Parent Demo Account exists (for migrated DBs)
-  const parentUser = db
-    .prepare("SELECT id FROM users WHERE role = 'parent' LIMIT 1")
-    .get();
-  if (!parentUser) {
-    const firstStu = db
-      .prepare("SELECT id, name, parent_name FROM students ORDER BY id ASC LIMIT 1")
-      .get() as { id: number; name: string; parent_name: string } | undefined;
-    if (firstStu) {
-      db.prepare(
-        `INSERT OR IGNORE INTO users (username, password_hash, role, name, coach_id, student_id)
-         VALUES (?, ?, 'parent', ?, NULL, ?)`
-      ).run(
-        "ortu_raka",
-        hashPassword("ortu123"),
-        `${firstStu.parent_name || "Wali Siswa"} (Wali ${firstStu.name.split(" ")[0]})`,
-        firstStu.id
-      );
+  // 3. One-time migration: replace previous sample roster with official 2027 Excel roster
+  const excelRosterMigrated = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'excel_roster_2027_v1'")
+    .get() as { value: string } | undefined;
+
+  if (!excelRosterMigrated) {
+    const pemulaClass = db
+      .prepare("SELECT id FROM classes WHERE LOWER(name) LIKE '%pemula%' LIMIT 1")
+      .get() as { id: number } | undefined;
+    const prestasiClass = db
+      .prepare("SELECT id FROM classes WHERE LOWER(name) LIKE '%prestasi%' LIMIT 1")
+      .get() as { id: number } | undefined;
+
+    if (pemulaClass && prestasiClass) {
+      db.exec("BEGIN");
+      try {
+        db.exec(`
+          DELETE FROM competitions;
+          DELETE FROM student_reports;
+          DELETE FROM spp_payments;
+          DELETE FROM student_attendance;
+          DELETE FROM coach_attendance;
+          DELETE FROM student_leaves;
+          DELETE FROM student_class_history;
+          DELETE FROM coach_honorariums;
+          DELETE FROM users WHERE role IN ('coach', 'parent');
+          DELETE FROM coaches;
+          DELETE FROM students;
+        `);
+
+        insertExcelRoster(db, pemulaClass.id, prestasiClass.id);
+
+        db.prepare(
+          "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('excel_roster_2027_v1', '1')"
+        ).run();
+        db.exec("COMMIT");
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
     }
   }
 
@@ -917,96 +840,4 @@ function seedExtendedModules(db: DatabaseSync): void {
     }
   }
 
-  // 5. Student Reports (Rapor Digital)
-  const repCnt = db
-    .prepare("SELECT COUNT(*) as cnt FROM student_reports")
-    .get() as { cnt: number };
-  if (repCnt.cnt === 0) {
-    const stuRows = db
-      .prepare("SELECT id, class_id, name FROM students ORDER BY id ASC LIMIT 6")
-      .all() as Array<{ id: number; class_id: number; name: string }>;
-    const coachRow = db.prepare("SELECT id FROM coaches LIMIT 1").get() as
-      | { id: number }
-      | undefined;
-
-    const insRep = db.prepare(
-      `INSERT INTO student_reports
-       (student_id, class_id, coach_id, report_type, period, test_date, current_level, target_level,
-        score_breathing, score_kick, score_stroke, score_endurance, score_discipline, result, coach_notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-
-    if (stuRows[0]) {
-      insRep.run(
-        stuRows[0].id,
-        stuRows[0].class_id,
-        coachRow?.id ?? null,
-        "perpindahan_prestasi",
-        "Periode 1 / 2026",
-        "2026-06-20",
-        "Pemula 3",
-        "Prestasi Junior",
-        92,
-        90,
-        89,
-        91,
-        95,
-        "rekomendasi_prestasi",
-        "Teknik gaya bebas dan dada sangat stabil, siap masuk program pembinaan atlet prestasi."
-      );
-    }
-    if (stuRows[4]) {
-      insRep.run(
-        stuRows[4].id,
-        stuRows[4].class_id,
-        coachRow?.id ?? null,
-        "kenaikan_level",
-        "Periode 2 / 2026",
-        "2026-11-15",
-        "Pemula 2",
-        "Pemula 3",
-        85,
-        84,
-        82,
-        80,
-        90,
-        "lulus",
-        "Pernapasan samping sudah konsisten 25m tanpa berhenti. Naik ke Pemula 3."
-      );
-    }
-  }
-
-  // 6. Competitions & Performance Data (for Chart + Personal Best + Limit)
-  const compCnt = db
-    .prepare("SELECT COUNT(*) as cnt FROM competitions")
-    .get() as { cnt: number };
-  if (compCnt.cnt === 0) {
-    const firstStu = db
-      .prepare("SELECT id FROM students ORDER BY id ASC LIMIT 1")
-      .get() as { id: number } | undefined;
-    const secondStu = db
-      .prepare("SELECT id FROM students ORDER BY id ASC LIMIT 1 OFFSET 1")
-      .get() as { id: number } | undefined;
-
-    if (firstStu) {
-      const insComp = db.prepare(
-        `INSERT INTO competitions
-         (student_id, competition_name, competition_date, stroke, distance_m, pool_length_m, time_seconds, limit_seconds, placement, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      );
-      insComp.run(firstStu.id, "Kejuaraan Tirta Cup I", "2026-02-14", "Gaya Bebas", 50, 25, 36.85, 34.0, "Peringkat 4", "Start masih sedikit lambat");
-      insComp.run(firstStu.id, "Malang Open Swimming", "2026-05-18", "Gaya Bebas", 50, 25, 35.42, 34.0, "Juara 3", "Perbaikan ritme napas");
-      insComp.run(firstStu.id, "Kejurprov Jatim KU", "2026-08-22", "Gaya Bebas", 50, 25, 34.18, 34.0, "Juara 2", "Mendekati limit nasional");
-      insComp.run(firstStu.id, "Piala Walikota Swim Fest", "2026-11-08", "Gaya Bebas", 50, 25, 33.25, 34.0, "Juara 1", "Personal Best! Tembus limit!");
-      insComp.run(firstStu.id, "Kejurprov Jatim KU", "2026-08-22", "Gaya Dada", 50, 25, 43.6, 42.0, "Juara 3", "Tendangan whip kick makin kuat");
-      insComp.run(firstStu.id, "Piala Walikota Swim Fest", "2026-11-08", "Gaya Dada", 50, 25, 41.85, 42.0, "Juara 2", "Personal Best 50m Gaya Dada");
-    }
-    if (secondStu) {
-      db.prepare(
-        `INSERT INTO competitions
-         (student_id, competition_name, competition_date, stroke, distance_m, pool_length_m, time_seconds, limit_seconds, placement, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(secondStu.id, "Piala Walikota Swim Fest", "2026-11-08", "Gaya Bebas", 50, 25, 35.1, 35.5, "Juara 1", "Tembus limit KU Putri");
-    }
-  }
 }

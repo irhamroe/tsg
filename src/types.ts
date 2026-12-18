@@ -55,6 +55,7 @@ export interface Student {
   class_category?: string;
   learning_period: string;
   level_name: string;
+  training_location?: string;
   membership_status: MembershipStatus;
   monthly_fee: number;
   leave_fee: number;

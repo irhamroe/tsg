@@ -21,10 +21,17 @@ import type {
   User,
 } from "../types";
 
+const TRAINING_LOCATION_OPTIONS = [
+  "Hotel Bwalk",
+  "Pusdik",
+  "Tlogomas",
+];
+
 export function StudentsPage({ user }: { user: User }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [classFilter, setClassFilter] = useState("all");
+  const [locationFilter, setLocationFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -42,8 +49,9 @@ export function StudentsPage({ user }: { user: User }) {
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
   const [classId, setClassId] = useState<number>(0);
-  const [learningPeriod, setLearningPeriod] = useState("Periode 2 / 2026");
-  const [levelName, setLevelName] = useState("Pemula 1");
+  const [learningPeriod, setLearningPeriod] = useState("Periode 2027");
+  const [levelName, setLevelName] = useState("Pemula");
+  const [trainingLocation, setTrainingLocation] = useState("Pusdik");
   const [membershipStatus, setMembershipStatus] =
     useState<MembershipStatus>("aktif");
   const [joinDate, setJoinDate] = useState(todayYmd());
@@ -79,6 +87,7 @@ export function StudentsPage({ user }: { user: User }) {
     try {
       const qs = new URLSearchParams({
         class_id: classFilter,
+        training_location: locationFilter,
         membership_status: statusFilter,
         q: search,
       });
@@ -91,7 +100,7 @@ export function StudentsPage({ user }: { user: User }) {
     } finally {
       setLoading(false);
     }
-  }, [classFilter, statusFilter, search]);
+  }, [classFilter, locationFilter, statusFilter, search]);
 
   useEffect(() => {
     loadData();
@@ -106,8 +115,9 @@ export function StudentsPage({ user }: { user: User }) {
     setParentName("");
     setParentPhone("");
     setClassId(classes[0]?.id || 0);
-    setLearningPeriod("Periode 2 / 2026");
-    setLevelName("Pemula 1");
+    setLearningPeriod("Periode 2027");
+    setLevelName("Pemula");
+    setTrainingLocation("Pusdik");
     setMembershipStatus("aktif");
     setJoinDate(todayYmd());
     setNotes("");
@@ -125,8 +135,9 @@ export function StudentsPage({ user }: { user: User }) {
     setParentName(s.parent_name || "");
     setParentPhone(s.parent_phone || "");
     setClassId(s.class_id);
-    setLearningPeriod(s.learning_period || "Periode 2 / 2026");
-    setLevelName(s.level_name || "Pemula 1");
+    setLearningPeriod(s.learning_period || "Periode 2027");
+    setLevelName(s.level_name || "Pemula");
+    setTrainingLocation(s.training_location || "");
     setMembershipStatus(s.membership_status || "aktif");
     setJoinDate(s.join_date || todayYmd());
     setNotes(s.notes || "");
@@ -150,6 +161,7 @@ export function StudentsPage({ user }: { user: User }) {
         class_id: Number(classId),
         learning_period: learningPeriod,
         level_name: levelName,
+        training_location: trainingLocation,
         membership_status: membershipStatus,
         join_date: joinDate,
         notes,
@@ -289,7 +301,7 @@ export function StudentsPage({ user }: { user: User }) {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Tambah Siswa
+            Tambah Atlet
           </button>
         )}
       </div>
@@ -307,20 +319,37 @@ export function StudentsPage({ user }: { user: User }) {
       )}
 
       {/* Filter */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-500">
-            Filter Kelas
+            Filter Kategori Kelas
           </label>
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
           >
-            <option value="all">Semua Kelas</option>
+            <option value="all">Semua Kategori</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-500">
+            Filter Tempat Latihan
+          </label>
+          <select
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+          >
+            <option value="all">Semua Lokasi</option>
+            {TRAINING_LOCATION_OPTIONS.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
               </option>
             ))}
           </select>
@@ -342,7 +371,7 @@ export function StudentsPage({ user }: { user: User }) {
         </div>
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-500">
-            Cari Siswa
+            Cari Atlet
           </label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -350,7 +379,7 @@ export function StudentsPage({ user }: { user: User }) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nama siswa, NIS, atau wali..."
+              placeholder="Nama atlet, NIS, atau wali..."
               className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
             />
           </div>
@@ -362,9 +391,9 @@ export function StudentsPage({ user }: { user: User }) {
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">Siswa & NIS</th>
-              <th className="px-4 py-3">Kelas & Level</th>
-              <th className="px-4 py-3">Orang Tua & Akun</th>
+              <th className="px-4 py-3">Atlet & NIS</th>
+              <th className="px-4 py-3">Kategori & Tempat Latihan</th>
+              <th className="px-4 py-3">Akun & Wali</th>
               <th className="px-4 py-3 text-center">Keanggotaan</th>
               <th className="px-4 py-3 text-right">Aksi</th>
             </tr>
@@ -373,13 +402,13 @@ export function StudentsPage({ user }: { user: User }) {
             {loading ? (
               <tr>
                 <td colSpan={5} className="p-8 text-center text-slate-500">
-                  Memuat data siswa...
+                  Memuat data atlet...
                 </td>
               </tr>
             ) : students.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-8 text-center text-slate-500">
-                  Belum ada data siswa.
+                  Belum ada data atlet.
                 </td>
               </tr>
             ) : (
@@ -392,9 +421,16 @@ export function StudentsPage({ user }: { user: User }) {
                     </p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-700">
-                      {s.class_name}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-800">
+                        {s.class_name}
+                      </span>
+                      {s.training_location && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          {s.training_location}
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-xs font-medium text-slate-600">
                       {s.level_name || "-"}
                     </p>
@@ -580,7 +616,24 @@ export function StudentsPage({ user }: { user: User }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-600">
+                    Tempat Latihan
+                  </label>
+                  <select
+                    value={trainingLocation}
+                    onChange={(e) => setTrainingLocation(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                  >
+                    <option value="">Belum ditentukan</option>
+                    {TRAINING_LOCATION_OPTIONS.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-600">
                     Periode Pembelajaran
@@ -592,6 +645,9 @@ export function StudentsPage({ user }: { user: User }) {
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-slate-600">
                     Jenis Kelamin

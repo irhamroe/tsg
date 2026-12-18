@@ -97,16 +97,30 @@ export function CompanyProfilePage() {
     },
   ];
 
+  const isRegistrationOpen = s.registration_open !== "0";
+  const showAnnouncement = s.announcement_banner_enabled !== "0";
+  const activeAnnouncementText = isRegistrationOpen
+    ? s.announcement_banner
+    : s.announcement_banner_closed ||
+      "Pendaftaran Siswa Baru Saat Ini Belum Dibuka.";
+
   return (
     <div className="min-h-screen bg-white text-slate-800">
       {/* Top Announcement Ribbon */}
-      {s.announcement_banner && (
-        <div className="bg-[#153c78] px-4 py-2 text-center text-xs font-semibold text-sky-100">
+      {showAnnouncement && activeAnnouncementText && (
+        <a
+          href="#pendaftaran"
+          className={`block px-4 py-2 text-center text-xs font-semibold transition ${
+            isRegistrationOpen
+              ? "bg-[#153c78] text-sky-100 hover:bg-[#113163]"
+              : "bg-slate-800 text-amber-200 hover:bg-slate-900"
+          }`}
+        >
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-            {s.announcement_banner}
+            {activeAnnouncementText}
           </span>
-        </div>
+        </a>
       )}
 
       {/* Clean White Sticky Navbar (Studio Renang inspired) */}

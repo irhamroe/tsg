@@ -195,7 +195,7 @@ export function CmsSettingsPage({
 
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-600">
-            Banner Pengumuman Atas (Kosongkan jika tidak ingin ditampilkan)
+            Banner Pengumuman Atas (Saat Pendaftaran Dibuka — juga dapat dikontrol di menu Pendaftaran Online)
           </label>
           <input
             type="text"

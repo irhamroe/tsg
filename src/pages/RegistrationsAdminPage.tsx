@@ -42,11 +42,15 @@ export function RegistrationsAdminPage({
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [settings, setSettings] = useState<RegistrationSettings>({
     registration_open: "1",
+    announcement_banner_enabled: "1",
+    announcement_banner: "",
+    announcement_banner_closed: "",
     registration_title: "Formulir Pendaftaran",
     registration_subtitle: "",
     registration_fee_info: "",
     registration_shirt_sizes: "",
     registration_success_message: "",
+    registration_closed_message: "",
   });
 
   const [statusFilter, setStatusFilter] = useState("all");
@@ -247,6 +251,47 @@ export function RegistrationsAdminPage({
         </div>
       )}
 
+      {/* Status Banner Cepat Pendaftaran */}
+      <div
+        className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
+          settings.registration_open === "1"
+            ? "border-emerald-200 bg-emerald-50/70"
+            : "border-amber-200 bg-amber-50/80"
+        }`}
+      >
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+            Status Pendaftaran & Pengumuman Website:{" "}
+            <span
+              className={
+                settings.registration_open === "1"
+                  ? "text-emerald-700"
+                  : "text-amber-800"
+              }
+            >
+              {settings.registration_open === "1"
+                ? "DIBUKA"
+                : "DITUTUP (Pendaftaran Belum Dibuka)"}
+            </span>
+          </p>
+          <p className="mt-0.5 text-xs text-slate-600">
+            {settings.announcement_banner_enabled === "0"
+              ? "Banner pengumuman atas saat ini disembunyikan."
+              : settings.registration_open === "1"
+              ? `Pengumuman aktif: "${settings.announcement_banner}"`
+              : `Pengumuman aktif: "${settings.announcement_banner_closed}"`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setTab("settings")}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer"
+        >
+          <Settings className="h-3.5 w-3.5" />
+          Atur Buka/Tutup & Pengumuman
+        </button>
+      </div>
+
       {tab === "list" ? (
         <>
           {summary && (
@@ -442,31 +487,110 @@ export function RegistrationsAdminPage({
           </div>
         </>
       ) : (
-        /* Tab Pengaturan Form Pendaftaran */
+        /* Tab Pengaturan Form Pendaftaran & Pengumuman */
         <form
           onSubmit={saveSettings}
           className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
         >
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
-            <div>
-              <p className="text-sm font-bold text-slate-900">
-                Status Pendaftaran Online di Website
-              </p>
-              <p className="text-xs text-slate-500">
-                Aktifkan agar pengunjung website dapat mengisi dan mengirim
-                formulir pendaftaran.
-              </p>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Status Pendaftaran Online
+                </p>
+                <p className="text-xs text-slate-500">
+                  Jika ditutup, website menampilkan pesan pendaftaran belum dibuka.
+                </p>
+              </div>
+              <select
+                value={settings.registration_open}
+                onChange={(e) =>
+                  setSettings({ ...settings, registration_open: e.target.value })
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-800"
+              >
+                <option value="1">DIBUKA (Form Aktif)</option>
+                <option value="0">DITUTUP (Belum Dibuka)</option>
+              </select>
             </div>
-            <select
-              value={settings.registration_open}
+
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  Banner Pengumuman Atas Website
+                </p>
+                <p className="text-xs text-slate-500">
+                  Kontrol apakah pita pengumuman paling atas ditampilkan.
+                </p>
+              </div>
+              <select
+                value={settings.announcement_banner_enabled}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    announcement_banner_enabled: e.target.value,
+                  })
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-800"
+              >
+                <option value="1">Tampilkan Pengumuman</option>
+                <option value="0">Sembunyikan Pengumuman</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Teks Pengumuman Saat Pendaftaran DIBUKA
+              </label>
+              <input
+                type="text"
+                value={settings.announcement_banner}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    announcement_banner: e.target.value,
+                  })
+                }
+                placeholder="Pendaftaran Siswa Baru Periode 2026/2027 Dibuka!..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Teks Pengumuman Saat Pendaftaran DITUTUP
+              </label>
+              <input
+                type="text"
+                value={settings.announcement_banner_closed}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    announcement_banner_closed: e.target.value,
+                  })
+                }
+                placeholder="Pendaftaran Siswa Baru Saat Ini Belum Dibuka..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Pesan di Halaman Form Saat Pendaftaran Ditutup
+            </label>
+            <textarea
+              rows={2}
+              value={settings.registration_closed_message}
               onChange={(e) =>
-                setSettings({ ...settings, registration_open: e.target.value })
+                setSettings({
+                  ...settings,
+                  registration_closed_message: e.target.value,
+                })
               }
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-800"
-            >
-              <option value="1">DIBUKA (Form Aktif)</option>
-              <option value="0">DITUTUP (Tampilkan Info Tutup)</option>
-            </select>
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

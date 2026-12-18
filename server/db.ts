@@ -623,6 +623,9 @@ function seedExtendedModules(db: DatabaseSync): void {
   // 1b. Registration Form Settings (idempotent for existing DBs)
   const regDefaults: Record<string, string> = {
     registration_open: "1",
+    announcement_banner_enabled: "1",
+    announcement_banner_closed:
+      "Pendaftaran Siswa Baru Saat Ini Belum Dibuka. Nantikan informasi pembukaan periode berikutnya!",
     registration_title: "Formulir Pendaftaran",
     registration_subtitle:
       "Lengkapi data peserta dan orang tua/wali di bawah ini untuk bergabung dengan Club Renang Tirta Sani Gemilang.",
@@ -632,6 +635,8 @@ function seedExtendedModules(db: DatabaseSync): void {
       "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa",
     registration_success_message:
       "Terima kasih! Formulir pendaftaran Anda telah kami terima. Admin Tirta Sani Gemilang akan segera menghubungi Anda melalui WhatsApp.",
+    registration_closed_message:
+      "Pendaftaran siswa baru saat ini belum dibuka. Silakan pantau pengumuman di website atau hubungi Admin melalui WhatsApp untuk informasi jadwal gelombang berikutnya.",
   };
   const insRegSet = db.prepare(
     "INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)"

@@ -289,14 +289,25 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(approve.status, 200);
     assert.ok(approve.data.nis.startsWith("TSG-"));
 
-    // Admin closes registration -> public submit should return 403
+    // Admin closes registration & updates announcement -> public site reflects it & submit returns 403
     const closeSet = await request(
       "PUT",
       "/api/registrations/settings",
-      { registration_open: "0" },
+      {
+        registration_open: "0",
+        announcement_banner_closed: "Pendaftaran Belum Dibuka Sementara",
+        registration_closed_message: "Pendaftaran gelombang baru belum dibuka.",
+      },
       adminToken
     );
     assert.equal(closeSet.status, 200);
+
+    const pubClosed = await request("GET", "/api/public/site");
+    assert.equal(pubClosed.data.settings.registration_open, "0");
+    assert.equal(
+      pubClosed.data.settings.announcement_banner_closed,
+      "Pendaftaran Belum Dibuka Sementara"
+    );
 
     const blocked = await request("POST", "/api/public/registrations", {
       full_name: "Ditutup",
@@ -304,6 +315,7 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       parent_phone: "0812",
     });
     assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.error, "Pendaftaran gelombang baru belum dibuka.");
   });
 
   it("blocks brute-force login attempts after 5 failures", async () => {

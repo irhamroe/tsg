@@ -51,8 +51,10 @@ function generateNextNis(): string {
 router.post("/public/registrations", (req, res) => {
   if (getSetting("registration_open", "1") !== "1") {
     res.status(403).json({
-      error:
-        "Mohon maaf, pendaftaran online saat ini sedang ditutup. Silakan hubungi Admin melalui WhatsApp.",
+      error: getSetting(
+        "registration_closed_message",
+        "Mohon maaf, pendaftaran belum dibuka. Silakan hubungi Admin melalui WhatsApp."
+      ),
     });
     return;
   }
@@ -193,6 +195,15 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
 
   const settings = {
     registration_open: getSetting("registration_open", "1"),
+    announcement_banner_enabled: getSetting("announcement_banner_enabled", "1"),
+    announcement_banner: getSetting(
+      "announcement_banner",
+      "Pendaftaran Siswa Baru Periode 2026/2027 Dibuka! Tersedia Kelas Pemula & Kelas Prestasi."
+    ),
+    announcement_banner_closed: getSetting(
+      "announcement_banner_closed",
+      "Pendaftaran Siswa Baru Saat Ini Belum Dibuka. Nantikan informasi pembukaan periode berikutnya!"
+    ),
     registration_title: getSetting("registration_title", "Formulir Pendaftaran"),
     registration_subtitle: getSetting("registration_subtitle", ""),
     registration_fee_info: getSetting("registration_fee_info", ""),
@@ -201,6 +212,10 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
       "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa"
     ),
     registration_success_message: getSetting("registration_success_message", ""),
+    registration_closed_message: getSetting(
+      "registration_closed_message",
+      "Pendaftaran siswa baru saat ini belum dibuka. Silakan pantau pengumuman di website atau hubungi Admin melalui WhatsApp untuk informasi jadwal gelombang berikutnya."
+    ),
   };
 
   res.json({ registrations: rows, summary, settings });
@@ -214,11 +229,15 @@ router.put(
   (req, res) => {
     const allowedKeys = [
       "registration_open",
+      "announcement_banner_enabled",
+      "announcement_banner",
+      "announcement_banner_closed",
       "registration_title",
       "registration_subtitle",
       "registration_fee_info",
       "registration_shirt_sizes",
       "registration_success_message",
+      "registration_closed_message",
     ];
     const body = req.body as Record<string, string>;
     const db = getDb();

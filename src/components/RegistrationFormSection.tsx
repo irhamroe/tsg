@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, ClipboardList, MessageCircle, Send } from "lucide-react";
+import { CheckCircle2, ClipboardList, Lock, MessageCircle, Send } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatRupiah, normalizeWaPhone } from "../lib/format";
 import type { RegistrationItem, SwimClass } from "../types";
@@ -123,19 +123,22 @@ export function RegistrationFormSection({
 
         <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-sky-900/5 sm:p-10">
           {!isOpen ? (
-            <div className="py-8 text-center">
-              <p className="text-lg font-extrabold text-[#153c78]">
-                Pendaftaran Online Sedang Ditutup
+            <div className="py-10 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                <Lock className="h-7 w-7" />
+              </div>
+              <p className="mt-4 text-xl font-extrabold text-[#153c78]">
+                Pendaftaran Belum Dibuka
               </p>
-              <p className="mt-2 text-sm text-slate-600">
-                Pendaftaran periode saat ini sedang ditutup sementara. Silakan
-                hubungi Admin untuk informasi jadwal gelombang berikutnya.
+              <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+                {settings.registration_closed_message ||
+                  "Pendaftaran siswa baru saat ini belum dibuka. Silakan pantau pengumuman di website atau hubungi Admin melalui WhatsApp untuk informasi jadwal gelombang berikutnya."}
               </p>
               <a
                 href={`https://wa.me/${waAdmin}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
               >
                 <MessageCircle className="h-4 w-4" />
                 Hubungi WhatsApp Admin

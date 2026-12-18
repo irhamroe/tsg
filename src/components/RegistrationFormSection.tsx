@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   ClipboardList,
+  Download,
   Lock,
   MessageCircle,
+  Printer,
   Send,
+  Trash2,
 } from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
 import { apiFetch, ApiError } from "../lib/api";
-import { formatRupiah, normalizeWaPhone } from "../lib/format";
+import { formatDateIndo, formatRupiah, normalizeWaPhone } from "../lib/format";
+import { compressImageFile } from "../lib/image";
+import { downloadRegistrationFormPng } from "../lib/registrationDownload";
 import type { RegistrationItem, RegistrationLocation, SwimClass } from "../types";
 
 function calculateAgeYears(birthDateStr: string): number | null {
@@ -71,8 +78,10 @@ export function RegistrationFormSection({
   );
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
+  const [studentPhoto, setStudentPhoto] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState<{
     registration: RegistrationItem;
@@ -118,17 +127,35 @@ export function RegistrationFormSection({
     selectedLocationObj.remaining_quota !== null &&
     selectedLocationObj.remaining_quota <= 0;
 
+  async function handlePhotoChange(file: File | undefined) {
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, 600, 0.8);
+      setStudentPhoto(compressed);
+      setError("");
+    } catch {
+      setError("Gagal memproses foto siswa.");
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     if (isAgeBlocked) {
       setError(ageWarningMsg);
+      window.alert(ageWarningMsg);
       return;
     }
     if (isLocationFull) {
-      setError(
-        `Mohon maaf, kuota pendaftar untuk lokasi ${selectedLocationObj?.name} sudah penuh.`
-      );
+      const fullMsg = `Mohon maaf, kuota pendaftar untuk lokasi ${selectedLocationObj?.name} sudah penuh.`;
+      setError(fullMsg);
+      window.alert(fullMsg);
+      return;
+    }
+    if (!studentPhoto) {
+      const photoMsg = "Foto siswa wajib diunggah sebelum mengirim pendaftaran.";
+      setError(photoMsg);
+      window.alert(photoMsg);
       return;
     }
     setSubmitting(true);
@@ -151,6 +178,7 @@ export function RegistrationFormSection({
           shirt_size: shirtSize,
           has_swimming_course: hasSwimmingCourse,
           training_location: trainingLocation || firstAvailableLoc,
+          student_photo: studentPhoto,
           desired_class_id: desiredClassId ? Number(desiredClassId) : null,
           parent_name: parentName,
           parent_phone: parentPhone,
@@ -158,6 +186,9 @@ export function RegistrationFormSection({
       });
       setSubmitted(res);
       onSubmitted?.();
+      window.alert(
+        `Pendaftaran Berhasil Dikirim!\n\nNo. Registrasi: ${res.registration.reg_no}\nNama Peserta: ${res.registration.full_name}\n\nSilakan pilih Download Form Pendaftaran atau Cetak sebagai bukti pendaftaran.`
+      );
       setFullName("");
       setNickname("");
       setBirthPlace("");
@@ -167,14 +198,16 @@ export function RegistrationFormSection({
       setSchoolOrigin("");
       setSchoolGrade("");
       setHasSwimmingCourse("");
+      setStudentPhoto("");
       setParentName("");
       setParentPhone("");
     } catch (err) {
-      setError(
+      const errMsg =
         err instanceof ApiError
           ? err.message
-          : "Gagal mengirim formulir pendaftaran."
-      );
+          : "Gagal mengirim formulir pendaftaran.";
+      setError(errMsg);
+      window.alert(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -230,39 +263,197 @@ export function RegistrationFormSection({
               </a>
             </div>
           ) : submitted ? (
-            <div className="py-6 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <CheckCircle2 className="h-8 w-8" />
-              </div>
-              <h3 className="mt-4 text-xl font-extrabold text-[#153c78]">
-                Pendaftaran Berhasil Dikirim!
-              </h3>
-              <p className="mt-1 inline-block rounded-lg bg-sky-50 px-3 py-1 font-mono text-sm font-extrabold text-[#153c78]">
-                No. Registrasi: {submitted.registration.reg_no}
-              </p>
-              <p className="mx-auto mt-3 max-w-lg text-sm text-slate-600">
-                {submitted.message}
-              </p>
+            <div className="space-y-6">
+              {/* Alert Banner + Download & Cetak Options */}
+              <div
+                role="alert"
+                className="no-print rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center"
+              >
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+                <h3 className="mt-3 text-xl font-extrabold text-[#153c78]">
+                  Pendaftaran Berhasil Dikirim!
+                </h3>
+                <p className="mt-1 inline-block rounded-lg bg-white px-3 py-1 font-mono text-sm font-extrabold text-[#153c78] ring-1 ring-emerald-200">
+                  No. Registrasi: {submitted.registration.reg_no}
+                </p>
+                <p className="mx-auto mt-3 max-w-lg text-sm text-slate-600">
+                  {submitted.message}
+                </p>
 
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <a
-                  href={`https://wa.me/${waAdmin}?text=${encodeURIComponent(
-                    `Halo Admin Tirta Sani Gemilang, saya sudah mengisi formulir pendaftaran online.\nNo. Registrasi: ${submitted.registration.reg_no}\nNama Peserta: ${submitted.registration.full_name}\nOrang Tua/Wali: ${submitted.registration.parent_name}`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  Konfirmasi via WhatsApp Admin
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(null)}
-                  className="rounded-full border border-slate-200 px-5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Daftarkan Peserta Lain
-                </button>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    onClick={async () => {
+                      setDownloading(true);
+                      try {
+                        await downloadRegistrationFormPng(
+                          submitted.registration,
+                          submitted.registration.desired_class_name || undefined
+                        );
+                      } finally {
+                        setDownloading(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#153c78] px-6 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#0097b2] disabled:opacity-60 cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    {downloading
+                      ? "Menyiapkan File..."
+                      : "Download Form Pendaftaran"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-xs font-extrabold text-slate-900 shadow-sm hover:bg-amber-300 cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Cetak Formulir
+                  </button>
+                  <a
+                    href={`https://wa.me/${waAdmin}?text=${encodeURIComponent(
+                      `Halo Admin Tirta Sani Gemilang, saya sudah mengisi formulir pendaftaran online.\nNo. Registrasi: ${submitted.registration.reg_no}\nNama Peserta: ${submitted.registration.full_name}\nLokasi Latihan: ${submitted.registration.training_location || "-"}\nOrang Tua/Wali: ${submitted.registration.parent_name}`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-6 py-3 text-xs font-extrabold text-white hover:bg-emerald-600"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Konfirmasi WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitted(null)}
+                    className="rounded-full border border-slate-300 bg-white px-5 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Daftarkan Peserta Lain
+                  </button>
+                </div>
+              </div>
+
+              {/* Preview & Print-ready Formulir Pendaftaran */}
+              <div
+                id="printable-receipt"
+                className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 text-slate-800"
+              >
+                <div className="flex items-center justify-between border-b-2 border-[#153c78] pb-4">
+                  <div className="flex items-center gap-3">
+                    <BrandLogo size="lg" />
+                    <div>
+                      <h2 className="font-brand text-base font-extrabold uppercase text-[#153c78]">
+                        TIRTA SANI GEMILANG
+                      </h2>
+                      <p className="font-brand-sub text-[9px] font-bold uppercase text-slate-500">
+                        SWIMMING CLUB
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-extrabold text-slate-900">
+                      Formulir Pendaftaran
+                    </p>
+                    <p className="font-mono text-xs font-bold text-[#0097b2]">
+                      {submitted.registration.reg_no}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex flex-col-reverse gap-5 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex-1">
+                    <span className="inline-block bg-amber-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-900">
+                      Data Peserta
+                    </span>
+                    <dl className="mt-3 space-y-2 text-sm">
+                      {[
+                        ["Nama Lengkap", submitted.registration.full_name],
+                        ["Nama Panggilan", submitted.registration.nickname || "-"],
+                        [
+                          "Jenis Kelamin",
+                          submitted.registration.gender === "L"
+                            ? "Laki-laki"
+                            : "Perempuan",
+                        ],
+                        [
+                          "Tempat, Tgl Lahir",
+                          `${submitted.registration.birth_place || "-"}, ${
+                            submitted.registration.birth_date
+                              ? formatDateIndo(submitted.registration.birth_date)
+                              : "-"
+                          }`,
+                        ],
+                        ["Alamat Rumah", submitted.registration.address || "-"],
+                        ["No. Tlp/WA", submitted.registration.phone || "-"],
+                        ["Asal Sekolah", submitted.registration.school_origin || "-"],
+                        ["Kelas", submitted.registration.school_grade || "-"],
+                        ["Ukuran Kaos", submitted.registration.shirt_size || "-"],
+                        [
+                          "Sudah pernah kursus renang ?",
+                          submitted.registration.has_swimming_course || "-",
+                        ],
+                        [
+                          "Lokasi Latihan",
+                          submitted.registration.training_location || "-",
+                        ],
+                        [
+                          "Program Diminati",
+                          submitted.registration.desired_class_name ||
+                            "Konsultasi Pelatih",
+                        ],
+                      ].map(([k, v]) => (
+                        <div
+                          key={k}
+                          className="grid grid-cols-3 border-b border-dashed border-slate-200 pb-1.5"
+                        >
+                          <dt className="font-medium text-slate-600">{k}</dt>
+                          <dd className="col-span-2 font-semibold text-slate-900">
+                            : {v}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+
+                  {submitted.registration.student_photo && (
+                    <div className="shrink-0 self-center sm:self-start">
+                      <img
+                        src={submitted.registration.student_photo}
+                        alt="Foto Siswa"
+                        className="h-36 w-28 rounded-xl border border-slate-300 object-cover shadow-xs"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-6">
+                  <span className="inline-block bg-amber-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-900">
+                    Data Orangtua/Wali
+                  </span>
+                  <dl className="mt-3 space-y-2 text-sm">
+                    <div className="grid grid-cols-3 border-b border-dashed border-slate-200 pb-1.5">
+                      <dt className="font-medium text-slate-600">Nama Ortu/Wali</dt>
+                      <dd className="col-span-2 font-semibold text-slate-900">
+                        : {submitted.registration.parent_name}
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-3 border-b border-dashed border-slate-200 pb-1.5">
+                      <dt className="font-medium text-slate-600">No. Telp/WA</dt>
+                      <dd className="col-span-2 font-semibold text-slate-900">
+                        : {submitted.registration.parent_phone}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="mt-10 flex justify-end text-xs text-slate-600">
+                  <div className="text-center">
+                    <p>Orangtua/Wali</p>
+                    <div className="mt-12 border-t border-slate-300 pt-1 font-bold text-slate-800">
+                      {submitted.registration.parent_name}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -518,6 +709,59 @@ export function RegistrationFormSection({
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  {/* Upload Foto Siswa */}
+                  <div className="sm:col-span-2">
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Upload Foto Siswa * (Pas foto / foto tampak wajah jelas)
+                    </label>
+                    <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-sky-300 bg-sky-50/40 p-4 sm:flex-row sm:items-center">
+                      {studentPhoto ? (
+                        <img
+                          src={studentPhoto}
+                          alt="Preview Foto Siswa"
+                          className="h-28 w-24 shrink-0 rounded-xl border border-slate-200 object-cover bg-white"
+                        />
+                      ) : (
+                        <div className="flex h-28 w-24 shrink-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400">
+                          <Camera className="h-6 w-6" />
+                          <span className="mt-1 text-[10px] font-semibold">
+                            Foto Siswa
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex-1 space-y-2">
+                        <p className="text-xs text-slate-600">
+                          Pilih foto calon siswa dari galeri HP atau komputer
+                          (format JPG/PNG, otomatis dikompresi).
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#153c78] px-4 py-2 text-xs font-bold text-white hover:bg-[#0097b2] transition">
+                            <Camera className="h-4 w-4" />
+                            {studentPhoto ? "Ganti Foto Siswa" : "Pilih Foto Siswa"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) =>
+                                handlePhotoChange(e.target.files?.[0])
+                              }
+                              className="hidden"
+                            />
+                          </label>
+                          {studentPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setStudentPhoto("")}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

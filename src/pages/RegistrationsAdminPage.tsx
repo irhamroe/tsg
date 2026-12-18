@@ -542,17 +542,28 @@ export function RegistrationsAdminPage({
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">
-                          {item.full_name}{" "}
-                          {item.nickname ? `(${item.nickname})` : ""}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {item.gender === "L" ? "Putra" : "Putri"} • Minat:{" "}
-                          <strong>{item.desired_class_name || "Umum"}</strong>
-                          {item.training_location
-                            ? ` • Lokasi: ${item.training_location}`
-                            : ""}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          {item.student_photo && (
+                            <img
+                              src={item.student_photo}
+                              alt={item.full_name}
+                              className="h-10 w-9 shrink-0 rounded-lg border border-slate-200 object-cover"
+                            />
+                          )}
+                          <div>
+                            <p className="font-bold text-slate-900">
+                              {item.full_name}{" "}
+                              {item.nickname ? `(${item.nickname})` : ""}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.gender === "L" ? "Putra" : "Putri"} • Minat:{" "}
+                              <strong>{item.desired_class_name || "Umum"}</strong>
+                              {item.training_location
+                                ? ` • Lokasi: ${item.training_location}`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
                         <p>
@@ -1113,55 +1124,67 @@ export function RegistrationsAdminPage({
                 </div>
               </div>
 
-              <div className="mt-5">
-                <span className="inline-block bg-amber-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-900">
-                  Data Peserta
-                </span>
-                <dl className="mt-3 space-y-2 text-sm">
-                  {[
-                    ["Nama Lengkap", detailItem.full_name],
-                    ["Nama Panggilan", detailItem.nickname || "-"],
-                    [
-                      "Jenis Kelamin",
-                      detailItem.gender === "L" ? "Laki-laki" : "Perempuan",
-                    ],
-                    [
-                      "Tempat, Tgl Lahir",
-                      `${detailItem.birth_place || "-"}, ${
-                        detailItem.birth_date
-                          ? formatDateIndo(detailItem.birth_date)
-                          : "-"
-                      }`,
-                    ],
-                    ["Alamat Rumah", detailItem.address || "-"],
-                    ["No. Tlp/WA", detailItem.phone || "-"],
-                    ["Asal Sekolah", detailItem.school_origin || "-"],
-                    ["Kelas", detailItem.school_grade || "-"],
-                    ["Ukuran Kaos", detailItem.shirt_size || "-"],
-                    [
-                      "Sudah pernah kursus renang ?",
-                      detailItem.has_swimming_course || "-",
-                    ],
-                    [
-                      "Lokasi Latihan",
-                      detailItem.training_location || "-",
-                    ],
-                    [
-                      "Program Diminati",
-                      detailItem.desired_class_name || "Konsultasi Pelatih",
-                    ],
-                  ].map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="grid grid-cols-3 border-b border-dashed border-slate-200 pb-1.5"
-                    >
-                      <dt className="font-medium text-slate-600">{k}</dt>
-                      <dd className="col-span-2 font-semibold text-slate-900">
-                        : {v}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+              <div className="mt-5 flex flex-col-reverse gap-5 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex-1">
+                  <span className="inline-block bg-amber-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-900">
+                    Data Peserta
+                  </span>
+                  <dl className="mt-3 space-y-2 text-sm">
+                    {[
+                      ["Nama Lengkap", detailItem.full_name],
+                      ["Nama Panggilan", detailItem.nickname || "-"],
+                      [
+                        "Jenis Kelamin",
+                        detailItem.gender === "L" ? "Laki-laki" : "Perempuan",
+                      ],
+                      [
+                        "Tempat, Tgl Lahir",
+                        `${detailItem.birth_place || "-"}, ${
+                          detailItem.birth_date
+                            ? formatDateIndo(detailItem.birth_date)
+                            : "-"
+                        }`,
+                      ],
+                      ["Alamat Rumah", detailItem.address || "-"],
+                      ["No. Tlp/WA", detailItem.phone || "-"],
+                      ["Asal Sekolah", detailItem.school_origin || "-"],
+                      ["Kelas", detailItem.school_grade || "-"],
+                      ["Ukuran Kaos", detailItem.shirt_size || "-"],
+                      [
+                        "Sudah pernah kursus renang ?",
+                        detailItem.has_swimming_course || "-",
+                      ],
+                      [
+                        "Lokasi Latihan",
+                        detailItem.training_location || "-",
+                      ],
+                      [
+                        "Program Diminati",
+                        detailItem.desired_class_name || "Konsultasi Pelatih",
+                      ],
+                    ].map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="grid grid-cols-3 border-b border-dashed border-slate-200 pb-1.5"
+                      >
+                        <dt className="font-medium text-slate-600">{k}</dt>
+                        <dd className="col-span-2 font-semibold text-slate-900">
+                          : {v}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+
+                {detailItem.student_photo && (
+                  <div className="shrink-0 self-center sm:self-start">
+                    <img
+                      src={detailItem.student_photo}
+                      alt="Foto Siswa"
+                      className="h-36 w-28 rounded-xl border border-slate-300 object-cover shadow-xs"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="mt-6">

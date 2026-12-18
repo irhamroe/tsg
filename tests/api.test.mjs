@@ -316,12 +316,14 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       shirt_size: "M Dewasa",
       has_swimming_course: "Sudah pernah",
       training_location: tlogomas.name,
+      student_photo: "data:image/png;base64,iVBORw0KGgo=",
       parent_name: "Bapak Pratama",
       parent_phone: "081233334444",
     });
     assert.equal(submit.status, 201);
     assert.equal(submit.data.registration.has_swimming_course, "Sudah pernah");
     assert.equal(submit.data.registration.training_location, tlogomas.name);
+    assert.ok(submit.data.registration.student_photo.startsWith("data:image/"));
     assert.ok(submit.data.registration.reg_no.startsWith("REG-"));
     const regId = submit.data.registration.id;
 

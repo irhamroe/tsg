@@ -29,10 +29,19 @@ import {
 } from "../lib/format";
 import type { NewsItem, PublicSiteData } from "../types";
 
-export function CompanyProfilePage() {
+interface CompanyProfilePageProps {
+  initialSection?: "beranda" | "pendaftaran";
+}
+
+export function CompanyProfilePage({
+  initialSection = "beranda",
+}: CompanyProfilePageProps) {
   const [data, setData] = useState<PublicSiteData | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [activeTab, setActiveTab] = useState<"beranda" | "pendaftaran">(
+    initialSection
+  );
   const [schedTab, setSchedTab] = useState<"all" | "pemula" | "prestasi">("all");
   const [activeNews, setActiveNews] = useState<NewsItem | null>(null);
 
@@ -45,6 +54,42 @@ export function CompanyProfilePage() {
   useEffect(() => {
     refreshSite();
   }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const isReg =
+        window.location.pathname.replace(/\/+$/, "").toLowerCase() ===
+        "/pendaftaran";
+      setActiveTab(isReg ? "pendaftaran" : "beranda");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function openRegistrationPage() {
+    setActiveTab("pendaftaran");
+    setMobileMenu(false);
+    if (window.location.pathname !== "/pendaftaran") {
+      window.history.pushState({}, "", "/pendaftaran");
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openBerandaSection(anchorId?: string) {
+    setActiveTab("beranda");
+    setMobileMenu(false);
+    if (window.location.pathname !== "/") {
+      window.history.pushState({}, "", "/");
+    }
+    if (anchorId) {
+      setTimeout(() => {
+        const el = document.getElementById(anchorId);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   if (loading || !data) {
     return (
@@ -112,9 +157,10 @@ export function CompanyProfilePage() {
     <div className="min-h-screen bg-white text-slate-800">
       {/* Top Announcement Ribbon */}
       {showAnnouncement && activeAnnouncementText && (
-        <a
-          href="#pendaftaran"
-          className={`block px-4 py-2 text-center text-xs font-semibold transition ${
+        <button
+          type="button"
+          onClick={openRegistrationPage}
+          className={`block w-full px-4 py-2 text-center text-xs font-semibold transition cursor-pointer ${
             isRegistrationOpen
               ? "bg-[#153c78] text-sky-100 hover:bg-[#113163]"
               : "bg-slate-800 text-amber-200 hover:bg-slate-900"
@@ -124,13 +170,17 @@ export function CompanyProfilePage() {
             <Sparkles className="h-3.5 w-3.5 text-amber-300" />
             {activeAnnouncementText}
           </span>
-        </a>
+        </button>
       )}
 
       {/* Clean White Sticky Navbar (Studio Renang inspired) */}
       <header className="sticky top-0 z-40 border-b border-sky-100 bg-white/95 shadow-xs backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-          <a href="#beranda" className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => openBerandaSection()}
+            className="flex items-center gap-3 text-left cursor-pointer"
+          >
             <BrandLogo size="md" />
             <div>
               <p className="font-brand text-sm font-extrabold uppercase text-[#153c78] sm:text-base leading-tight">
@@ -140,39 +190,72 @@ export function CompanyProfilePage() {
                 SWIMMING CLUB
               </p>
             </div>
-          </a>
+          </button>
 
           <nav className="hidden items-center gap-6 text-sm font-bold text-slate-600 lg:flex">
-            <a href="#keunggulan" className="hover:text-[#0097b2] transition">
+            <button
+              type="button"
+              onClick={() => openBerandaSection("keunggulan")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Keunggulan
-            </a>
-            <a href="#program" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => openBerandaSection("program")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Program
-            </a>
-            <a href="#jadwal" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => openBerandaSection("jadwal")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Jadwal
-            </a>
-            <a href="#pelatih" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => openBerandaSection("pelatih")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Pelatih
-            </a>
-            <a href="#berita" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => openBerandaSection("berita")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Berita
-            </a>
-            <a href="#pendaftaran" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={openRegistrationPage}
+              className={`transition cursor-pointer ${
+                activeTab === "pendaftaran"
+                  ? "text-[#0097b2] underline decoration-2 underline-offset-4"
+                  : "hover:text-[#0097b2]"
+              }`}
+            >
               Pendaftaran
-            </a>
-            <a href="#kontak" className="hover:text-[#0097b2] transition">
+            </button>
+            <button
+              type="button"
+              onClick={() => openBerandaSection("kontak")}
+              className="hover:text-[#0097b2] transition cursor-pointer"
+            >
               Kontak
-            </a>
+            </button>
           </nav>
 
           <div className="flex items-center gap-2">
-            <a
-              href="#pendaftaran"
-              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-900 shadow-xs hover:bg-amber-300 transition"
+            <button
+              type="button"
+              onClick={openRegistrationPage}
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-900 shadow-xs hover:bg-amber-300 transition cursor-pointer"
             >
               Daftar Sekarang
-            </a>
+            </button>
             <button
               type="button"
               onClick={() => setMobileMenu((v) => !v)}
@@ -187,26 +270,56 @@ export function CompanyProfilePage() {
         {mobileMenu && (
           <div className="border-t border-slate-100 bg-white px-4 py-3 space-y-1 lg:hidden">
             {[
-              ["#keunggulan", "Keunggulan"],
-              ["#program", "Program Renang"],
-              ["#jadwal", "Jadwal Latihan"],
-              ["#pelatih", "Tim Pelatih"],
-              ["#berita", "Berita Terbaru"],
-              ["#pendaftaran", "Pendaftaran"],
-              ["#kontak", "Kontak & Lokasi"],
-            ].map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                onClick={() => setMobileMenu(false)}
-                className="block rounded-xl px-3 py-2 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:text-[#153c78]"
+              ["keunggulan", "Keunggulan"],
+              ["program", "Program Renang"],
+              ["jadwal", "Jadwal Latihan"],
+              ["pelatih", "Tim Pelatih"],
+              ["berita", "Berita Terbaru"],
+              ["pendaftaran", "Pendaftaran"],
+              ["kontak", "Kontak & Lokasi"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() =>
+                  id === "pendaftaran"
+                    ? openRegistrationPage()
+                    : openBerandaSection(id)
+                }
+                className="block w-full text-left rounded-xl px-3 py-2 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:text-[#153c78] cursor-pointer"
               >
                 {label}
-              </a>
+              </button>
             ))}
           </div>
         )}
       </header>
+
+      {activeTab === "pendaftaran" ? (
+        <div>
+          <div className="bg-sky-50/70 border-b border-sky-100">
+            <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+              <button
+                type="button"
+                onClick={() => openBerandaSection()}
+                className="text-xs font-extrabold text-[#153c78] hover:text-[#0097b2] cursor-pointer"
+              >
+                ← Kembali ke Beranda
+              </button>
+              <span className="text-xs font-semibold text-slate-500">
+                Menu Pendaftaran Siswa Baru
+              </span>
+            </div>
+          </div>
+          <RegistrationFormSection
+            settings={s}
+            classes={data.classes}
+            locations={data.registration_locations || []}
+            onSubmitted={refreshSite}
+          />
+        </div>
+      ) : (
+        <>
 
       {/* Bright Aquatic Hero Section with Wave Divider */}
       <section
@@ -242,12 +355,13 @@ export function CompanyProfilePage() {
                   Lihat Program Kelas
                   <ArrowRight className="h-4 w-4" />
                 </a>
-                <a
-                  href="#pendaftaran"
-                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-xs hover:bg-white/20 transition"
+                <button
+                  type="button"
+                  onClick={openRegistrationPage}
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-xs hover:bg-white/20 transition cursor-pointer"
                 >
                   Formulir Pendaftaran
-                </a>
+                </button>
               </div>
 
               {/* Compact Trust Stats */}
@@ -289,12 +403,13 @@ export function CompanyProfilePage() {
                       </p>
                     </div>
                   </div>
-                  <a
-                    href="#pendaftaran"
-                    className="rounded-full bg-sky-100 px-3 py-1.5 text-xs font-bold text-[#153c78] hover:bg-sky-200"
+                  <button
+                    type="button"
+                    onClick={openRegistrationPage}
+                    className="rounded-full bg-sky-100 px-3 py-1.5 text-xs font-bold text-[#153c78] hover:bg-sky-200 cursor-pointer"
                   >
                     Daftar →
-                  </a>
+                  </button>
                 </div>
               </div>
             </div>
@@ -732,14 +847,6 @@ export function CompanyProfilePage() {
         </div>
       </section>
 
-      {/* Formulir Pendaftaran Siswa Baru */}
-      <RegistrationFormSection
-        settings={s}
-        classes={data.classes}
-        locations={data.registration_locations || []}
-        onSubmitted={refreshSite}
-      />
-
       {/* CTA Banner */}
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-[#153c78] via-[#0b6b99] to-[#00a8c6] p-8 text-center text-white shadow-xl sm:flex-row sm:p-12 sm:text-left">
@@ -762,16 +869,19 @@ export function CompanyProfilePage() {
               <MessageCircle className="h-4.5 w-4.5" />
               Chat WhatsApp Admin
             </a>
-            <a
-              href="#pendaftaran"
-              className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20 transition"
+            <button
+              type="button"
+              onClick={openRegistrationPage}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
             >
               Isi Formulir Pendaftaran
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </button>
           </div>
         </div>
       </section>
+      </>
+      )}
 
       {/* Footer */}
       <footer id="kontak" className="bg-[#0d2750] py-14 text-sky-100">
@@ -825,13 +935,14 @@ export function CompanyProfilePage() {
                 <MessageCircle className="h-4 w-4" />
                 Hubungi WhatsApp
               </a>
-              <a
-                href="#pendaftaran"
-                className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 px-5 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/10"
+              <button
+                type="button"
+                onClick={openRegistrationPage}
+                className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 px-5 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/10 cursor-pointer"
               >
                 <ArrowRight className="h-4 w-4" />
                 Formulir Pendaftaran
-              </a>
+              </button>
             </div>
           </div>
 

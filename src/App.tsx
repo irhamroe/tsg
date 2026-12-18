@@ -95,7 +95,16 @@ export function App() {
 
   // 1. Public Company Profile Website (tanpa tombol login/portal)
   if (view === "website") {
-    return <CompanyProfilePage />;
+    return (
+      <CompanyProfilePage
+        initialSection={
+          window.location.pathname.replace(/\/+$/, "").toLowerCase() ===
+          "/pendaftaran"
+            ? "pendaftaran"
+            : "beranda"
+        }
+      />
+    );
   }
 
   // 2. Login Page (khusus /portal-tsg)

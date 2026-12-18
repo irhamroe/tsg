@@ -273,6 +273,7 @@ function initSchema(db: DatabaseSync): void {
       shirt_size TEXT NOT NULL DEFAULT '',
       has_swimming_course TEXT NOT NULL DEFAULT '',
       training_location TEXT NOT NULL DEFAULT '',
+      student_photo TEXT NOT NULL DEFAULT '',
       desired_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
       parent_name TEXT NOT NULL,
       parent_phone TEXT NOT NULL,
@@ -310,6 +311,7 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "spp_payments", "bill_type", "TEXT NOT NULL DEFAULT 'reguler'");
   addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "training_location", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "registrations", "student_photo", "TEXT NOT NULL DEFAULT ''");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db

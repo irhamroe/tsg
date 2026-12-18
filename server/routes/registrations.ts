@@ -94,6 +94,7 @@ router.post("/public/registrations", (req, res) => {
     shirt_size,
     has_swimming_course,
     training_location,
+    student_photo,
     desired_class_id,
     parent_name,
     parent_phone,
@@ -110,6 +111,7 @@ router.post("/public/registrations", (req, res) => {
     shirt_size?: string;
     has_swimming_course?: string;
     training_location?: string;
+    student_photo?: string;
     desired_class_id?: number | null;
     parent_name?: string;
     parent_phone?: string;
@@ -205,8 +207,8 @@ router.post("/public/registrations", (req, res) => {
     .prepare(
       `INSERT INTO registrations
        (reg_no, full_name, nickname, gender, birth_place, birth_date, address, phone,
-        school_origin, school_grade, shirt_size, has_swimming_course, training_location, desired_class_id, parent_name, parent_phone, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
+        school_origin, school_grade, shirt_size, has_swimming_course, training_location, student_photo, desired_class_id, parent_name, parent_phone, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
     )
     .run(
       regNo,
@@ -222,6 +224,7 @@ router.post("/public/registrations", (req, res) => {
       (shirt_size || "").trim(),
       has_swimming_course.trim(),
       finalLocation,
+      (student_photo || "").trim(),
       desired_class_id ? Number(desired_class_id) : null,
       parent_name.trim(),
       parent_phone.trim()

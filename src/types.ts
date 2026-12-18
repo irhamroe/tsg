@@ -270,6 +270,7 @@ export interface RegistrationItem {
   shirt_size: string;
   has_swimming_course: string;
   training_location: string;
+  student_photo: string;
   desired_class_id: number | null;
   desired_class_name?: string | null;
   parent_name: string;

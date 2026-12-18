@@ -15,21 +15,118 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+function base64ToUint8Array(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Wraps a JPEG byte stream into a single-page A4 (595.28 x 841.89 pt) PDF 1.4 document.
+ */
+export function buildSinglePageA4PdfFromJpeg(
+  jpegBytes: Uint8Array,
+  pixelWidth: number,
+  pixelHeight: number
+): Uint8Array {
+  const encoder = new TextEncoder();
+  const chunks: Uint8Array[] = [];
+  let byteLength = 0;
+  const offsets: number[] = [];
+
+  const pushBytes = (bytes: Uint8Array) => {
+    chunks.push(bytes);
+    byteLength += bytes.length;
+  };
+  const pushStr = (text: string) => pushBytes(encoder.encode(text));
+
+  // Binary comment line marks the file as containing binary stream data per PDF spec.
+  pushStr("%PDF-1.4\n");
+  pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  const startObj = (id: number) => {
+    offsets[id] = byteLength;
+    pushStr(`${id} 0 obj\n`);
+  };
+  const endObj = () => pushStr("\nendobj\n");
+
+  // 1: Catalog
+  startObj(1);
+  pushStr("<< /Type /Catalog /Pages 2 0 R >>");
+  endObj();
+
+  // 2: Pages
+  startObj(2);
+  pushStr("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  endObj();
+
+  // 3: Single A4 Page (595.28 x 841.89 pt)
+  startObj(3);
+  pushStr(
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"
+  );
+  endObj();
+
+  // 4: JPEG Image XObject
+  startObj(4);
+  pushStr(
+    `<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+  );
+  pushBytes(jpegBytes);
+  pushStr("\nendstream");
+  endObj();
+
+  // 5: Draw image filling the A4 MediaBox
+  const contentStream = "q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n";
+  startObj(5);
+  pushStr(
+    `<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream`
+  );
+  endObj();
+
+  // Cross-reference table
+  const xrefOffset = byteLength;
+  const totalObjects = 6;
+  pushStr(`xref\n0 ${totalObjects}\n`);
+  pushStr("0000000000 65535 f \r\n");
+  for (let id = 1; id < totalObjects; id += 1) {
+    pushStr(`${String(offsets[id]).padStart(10, "0")} 00000 n \r\n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${totalObjects} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
+  );
+
+  const output = new Uint8Array(byteLength);
+  let pos = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, pos);
+    pos += chunk.length;
+  }
+  return output;
+}
+
 /**
  * Render the filled official registration form (with club logo & student photo)
- * into a crisp PNG and trigger browser download.
+ * into a crisp A4 PDF and trigger browser download.
  */
-export async function downloadRegistrationFormPng(
+export async function downloadRegistrationFormPdf(
   reg: RegistrationItem,
   desiredClassName?: string
 ): Promise<void> {
   const width = 960;
-  const height = 1280;
+  const height = 1358;
+  const scale = 2;
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+
+  ctx.scale(scale, scale);
 
   // White background + subtle border
   ctx.fillStyle = "#ffffff";
@@ -227,8 +324,25 @@ export async function downloadRegistrationFormPng(
   ctx.font = "700 14px sans-serif";
   ctx.fillText(reg.parent_name, width - 160, sigY + 88);
 
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+  const base64 = dataUrl.split(",")[1] || "";
+  const jpegBytes = base64ToUint8Array(base64);
+  const pdfBytes = buildSinglePageA4PdfFromJpeg(
+    jpegBytes,
+    canvas.width,
+    canvas.height
+  );
+
+  const safeRegNo = reg.reg_no.replace(/[^a-zA-Z0-9_-]/g, "-");
+  const blob = new Blob([pdfBytes.buffer as ArrayBuffer], {
+    type: "application/pdf",
+  });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.download = `Formulir-Pendaftaran-${reg.reg_no}.png`;
-  link.href = canvas.toDataURL("image/png");
+  link.href = url;
+  link.download = `Formulir-Pendaftaran-${safeRegNo}.pdf`;
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

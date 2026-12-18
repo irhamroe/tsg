@@ -217,8 +217,8 @@ export function RegistrationAlertDialog({
                   <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     {downloading
-                      ? "Menyiapkan File..."
-                      : "Download Form Pendaftaran"}
+                      ? "Menyiapkan PDF..."
+                      : "Download Form Pendaftaran (PDF)"}
                   </span>
                 </button>
                 <button

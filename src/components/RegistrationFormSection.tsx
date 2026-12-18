@@ -15,7 +15,7 @@ import { BrandLogo } from "./BrandLogo";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, formatRupiah, normalizeWaPhone } from "../lib/format";
 import { compressImageFile } from "../lib/image";
-import { downloadRegistrationFormPng } from "../lib/registrationDownload";
+import { downloadRegistrationFormPdf } from "../lib/registrationDownload";
 import {
   RegistrationAlertDialog,
   type RegistrationAlertState,
@@ -153,7 +153,7 @@ export function RegistrationFormSection({
   async function handleDownloadRegistration(reg: RegistrationItem) {
     setDownloading(true);
     try {
-      await downloadRegistrationFormPng(
+      await downloadRegistrationFormPdf(
         reg,
         reg.desired_class_name || undefined
       );
@@ -377,8 +377,8 @@ export function RegistrationFormSection({
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />
                     {downloading
-                      ? "Menyiapkan File..."
-                      : "Download Form Pendaftaran"}
+                      ? "Menyiapkan PDF..."
+                      : "Download Form Pendaftaran (PDF)"}
                   </button>
                   <button
                     type="button"

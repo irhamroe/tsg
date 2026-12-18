@@ -36,10 +36,14 @@ export function CompanyProfilePage() {
   const [schedTab, setSchedTab] = useState<"all" | "pemula" | "prestasi">("all");
   const [activeNews, setActiveNews] = useState<NewsItem | null>(null);
 
-  useEffect(() => {
+  const refreshSite = () => {
     apiFetch<PublicSiteData>("/api/public/site")
       .then((res) => setData(res))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refreshSite();
   }, []);
 
   if (loading || !data) {
@@ -729,7 +733,12 @@ export function CompanyProfilePage() {
       </section>
 
       {/* Formulir Pendaftaran Siswa Baru */}
-      <RegistrationFormSection settings={s} classes={data.classes} />
+      <RegistrationFormSection
+        settings={s}
+        classes={data.classes}
+        locations={data.registration_locations || []}
+        onSubmitted={refreshSite}
+      />
 
       {/* CTA Banner */}
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">

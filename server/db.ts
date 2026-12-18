@@ -272,12 +272,22 @@ function initSchema(db: DatabaseSync): void {
       school_grade TEXT NOT NULL DEFAULT '',
       shirt_size TEXT NOT NULL DEFAULT '',
       has_swimming_course TEXT NOT NULL DEFAULT '',
+      training_location TEXT NOT NULL DEFAULT '',
       desired_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
       parent_name TEXT NOT NULL,
       parent_phone TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'baru' CHECK(status IN ('baru', 'diproses', 'diterima', 'ditolak')),
       admin_notes TEXT NOT NULL DEFAULT '',
       converted_student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS registration_locations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT UNIQUE NOT NULL,
+      address TEXT NOT NULL DEFAULT '',
+      quota INTEGER,
+      active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
   `);
@@ -299,6 +309,7 @@ function migrateLegacyTables(db: DatabaseSync): void {
 
   addColumnIfMissing(db, "spp_payments", "bill_type", "TEXT NOT NULL DEFAULT 'reguler'");
   addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "registrations", "training_location", "TEXT NOT NULL DEFAULT ''");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db
@@ -647,6 +658,26 @@ function seedExtendedModules(db: DatabaseSync): void {
   );
   for (const [k, v] of Object.entries(regDefaults)) {
     insRegSet.run(k, v);
+  }
+
+  // 1c. Registration Locations & Quotas (seed default 2 pool locations if empty)
+  const locCnt = db
+    .prepare("SELECT COUNT(*) as cnt FROM registration_locations")
+    .get() as { cnt: number };
+  if (locCnt.cnt === 0) {
+    const insLoc = db.prepare(
+      "INSERT INTO registration_locations (name, address, quota, active) VALUES (?, ?, ?, 1)"
+    );
+    insLoc.run(
+      "Kolam Renang Tlogomas",
+      "Jl. Baiduri Pandan No.17, Tlogomas, Kota Malang",
+      30
+    );
+    insLoc.run(
+      "Kolam Renang Tirta Buana Cakti",
+      "Pusdik Arhanud, Ds. Pendem, Kec. Junrejo, Kota Batu",
+      30
+    );
   }
 
   // 2. Site Gallery

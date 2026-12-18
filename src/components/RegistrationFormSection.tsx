@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatRupiah, normalizeWaPhone } from "../lib/format";
-import type { RegistrationItem, SwimClass } from "../types";
+import type { RegistrationItem, RegistrationLocation, SwimClass } from "../types";
 
 function calculateAgeYears(birthDateStr: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDateStr.trim());
@@ -29,11 +29,15 @@ function calculateAgeYears(birthDateStr: string): number | null {
 interface RegistrationFormSectionProps {
   settings: Record<string, string>;
   classes: SwimClass[];
+  locations: RegistrationLocation[];
+  onSubmitted?: () => void;
 }
 
 export function RegistrationFormSection({
   settings,
   classes,
+  locations,
+  onSubmitted,
 }: RegistrationFormSectionProps) {
   const isOpen = settings.registration_open !== "0";
   const shirtSizes = (
@@ -55,6 +59,13 @@ export function RegistrationFormSection({
   const [schoolGrade, setSchoolGrade] = useState("");
   const [shirtSize, setShirtSize] = useState(shirtSizes[0] || "M Anak");
   const [hasSwimmingCourse, setHasSwimmingCourse] = useState("");
+  const firstAvailableLoc =
+    locations.find(
+      (l) => l.remaining_quota === null || l.remaining_quota > 0
+    )?.name ||
+    locations[0]?.name ||
+    "";
+  const [trainingLocation, setTrainingLocation] = useState(firstAvailableLoc);
   const [desiredClassId, setDesiredClassId] = useState<string>(
     classes[0]?.id ? String(classes[0].id) : ""
   );
@@ -98,11 +109,26 @@ export function RegistrationFormSection({
       ? ` (Maksimal usia ${maxAge} tahun)`
       : "";
 
+  const selectedLocationObj = locations.find(
+    (l) => l.name === (trainingLocation || firstAvailableLoc)
+  );
+  const isLocationFull =
+    locations.length > 0 &&
+    selectedLocationObj !== undefined &&
+    selectedLocationObj.remaining_quota !== null &&
+    selectedLocationObj.remaining_quota <= 0;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     if (isAgeBlocked) {
       setError(ageWarningMsg);
+      return;
+    }
+    if (isLocationFull) {
+      setError(
+        `Mohon maaf, kuota pendaftar untuk lokasi ${selectedLocationObj?.name} sudah penuh.`
+      );
       return;
     }
     setSubmitting(true);
@@ -124,12 +150,14 @@ export function RegistrationFormSection({
           school_grade: schoolGrade,
           shirt_size: shirtSize,
           has_swimming_course: hasSwimmingCourse,
+          training_location: trainingLocation || firstAvailableLoc,
           desired_class_id: desiredClassId ? Number(desiredClassId) : null,
           parent_name: parentName,
           parent_phone: parentPhone,
         }),
       });
       setSubmitted(res);
+      onSubmitted?.();
       setFullName("");
       setNickname("");
       setBirthPlace("");
@@ -404,7 +432,7 @@ export function RegistrationFormSection({
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="mb-1 block text-xs font-bold text-slate-700">
                       Sudah pernah kursus renang ? *
                     </label>
@@ -418,6 +446,59 @@ export function RegistrationFormSection({
                       <option value="Belum pernah">Belum pernah</option>
                       <option value="Sudah pernah">Sudah pernah</option>
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Pilih Lokasi Latihan *
+                    </label>
+                    <select
+                      required
+                      value={trainingLocation || firstAvailableLoc}
+                      onChange={(e) => {
+                        setTrainingLocation(e.target.value);
+                        setError("");
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    >
+                      {locations.length === 0 ? (
+                        <option value="Kolam Renang Tlogomas">
+                          Kolam Renang Tlogomas
+                        </option>
+                      ) : (
+                        locations.map((loc) => {
+                          const full =
+                            loc.remaining_quota !== null &&
+                            loc.remaining_quota <= 0;
+                          const quotaLabel =
+                            loc.quota === null
+                              ? "Kuota tersedia"
+                              : full
+                              ? "Kuota Penuh"
+                              : `Sisa kuota: ${loc.remaining_quota} dari ${loc.quota}`;
+                          return (
+                            <option
+                              key={loc.id}
+                              value={loc.name}
+                              disabled={full}
+                            >
+                              {loc.name} ({quotaLabel})
+                            </option>
+                          );
+                        })
+                      )}
+                    </select>
+                    {selectedLocationObj?.address && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Alamat: {selectedLocationObj.address}
+                      </p>
+                    )}
+                    {isLocationFull && (
+                      <p className="mt-1 text-xs font-bold text-rose-600">
+                        Kuota pendaftar untuk lokasi ini sudah penuh. Silakan
+                        pilih lokasi latihan lainnya.
+                      </p>
+                    )}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -486,7 +567,7 @@ export function RegistrationFormSection({
                 </p>
                 <button
                   type="submit"
-                  disabled={submitting || isAgeBlocked}
+                  disabled={submitting || isAgeBlocked || isLocationFull}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#153c78] to-[#0097b2] px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-60 cursor-pointer sm:w-auto"
                 >
                   <Send className="h-4 w-4" />

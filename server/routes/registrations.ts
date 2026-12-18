@@ -93,6 +93,7 @@ router.post("/public/registrations", (req, res) => {
     school_grade,
     shirt_size,
     has_swimming_course,
+    training_location,
     desired_class_id,
     parent_name,
     parent_phone,
@@ -108,6 +109,7 @@ router.post("/public/registrations", (req, res) => {
     school_grade?: string;
     shirt_size?: string;
     has_swimming_course?: string;
+    training_location?: string;
     desired_class_id?: number | null;
     parent_name?: string;
     parent_phone?: string;
@@ -162,6 +164,40 @@ router.post("/public/registrations", (req, res) => {
   }
 
   const db = getDb();
+  const activeLocs = db
+    .prepare("SELECT * FROM registration_locations WHERE active = 1")
+    .all() as Array<{ id: number; name: string; quota: number | null }>;
+
+  let finalLocation = (training_location || "").trim();
+  if (activeLocs.length > 0) {
+    if (!finalLocation) {
+      res.status(400).json({
+        error: "Pilihan lokasi latihan wajib diisi.",
+      });
+      return;
+    }
+    const matchedLoc = activeLocs.find((l) => l.name === finalLocation);
+    if (!matchedLoc) {
+      res.status(400).json({
+        error: "Lokasi latihan yang dipilih tidak tersedia.",
+      });
+      return;
+    }
+    if (matchedLoc.quota !== null) {
+      const cntRow = db
+        .prepare(
+          "SELECT COUNT(*) as cnt FROM registrations WHERE training_location = ? AND status != 'ditolak'"
+        )
+        .get(matchedLoc.name) as { cnt: number };
+      if (cntRow.cnt >= matchedLoc.quota) {
+        res.status(400).json({
+          error: `Mohon maaf, kuota pendaftar untuk lokasi ${matchedLoc.name} sudah penuh.`,
+        });
+        return;
+      }
+    }
+  }
+
   const regNo = generateNextRegNo();
   const finalGender = gender === "P" ? "P" : "L";
 
@@ -169,8 +205,8 @@ router.post("/public/registrations", (req, res) => {
     .prepare(
       `INSERT INTO registrations
        (reg_no, full_name, nickname, gender, birth_place, birth_date, address, phone,
-        school_origin, school_grade, shirt_size, has_swimming_course, desired_class_id, parent_name, parent_phone, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
+        school_origin, school_grade, shirt_size, has_swimming_course, training_location, desired_class_id, parent_name, parent_phone, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
     )
     .run(
       regNo,
@@ -185,6 +221,7 @@ router.post("/public/registrations", (req, res) => {
       (school_grade || "").trim(),
       (shirt_size || "").trim(),
       has_swimming_course.trim(),
+      finalLocation,
       desired_class_id ? Number(desired_class_id) : null,
       parent_name.trim(),
       parent_phone.trim()
@@ -285,8 +322,162 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
     ),
   };
 
-  res.json({ registrations: rows, summary, settings });
+  const locations = db
+    .prepare(
+      `SELECT l.id, l.name, l.address, l.quota, l.active,
+        (SELECT COUNT(*) FROM registrations r
+         WHERE r.training_location = l.name AND r.status != 'ditolak') as registered_count
+       FROM registration_locations l
+       ORDER BY l.id ASC`
+    )
+    .all()
+    .map((row: Record<string, unknown>) => {
+      const quota = row.quota === null || row.quota === undefined ? null : Number(row.quota);
+      const registered = Number(row.registered_count || 0);
+      return {
+        ...row,
+        quota,
+        registered_count: registered,
+        remaining_quota: quota === null ? null : Math.max(0, quota - registered),
+      };
+    });
+
+  res.json({ registrations: rows, summary, settings, locations });
 });
+
+// ADMIN: Manage Training Locations & Quotas
+router.post(
+  "/registrations/locations",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const { name, address, quota } = req.body as {
+      name?: string;
+      address?: string;
+      quota?: number | string | null;
+    };
+    if (!name?.trim()) {
+      res.status(400).json({ error: "Nama lokasi latihan wajib diisi." });
+      return;
+    }
+    const parsedQuota =
+      quota === "" || quota === null || quota === undefined
+        ? null
+        : Math.max(0, Math.floor(Number(quota)));
+    if (parsedQuota !== null && !Number.isFinite(parsedQuota)) {
+      res.status(400).json({ error: "Kuota harus berupa angka." });
+      return;
+    }
+
+    const db = getDb();
+    try {
+      const info = db
+        .prepare(
+          "INSERT INTO registration_locations (name, address, quota, active) VALUES (?, ?, ?, 1)"
+        )
+        .run(name.trim(), (address || "").trim(), parsedQuota);
+      const created = db
+        .prepare("SELECT * FROM registration_locations WHERE id = ?")
+        .get(Number(info.lastInsertRowid));
+      res.status(201).json({ location: created });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("UNIQUE")) {
+        res.status(409).json({ error: "Nama lokasi latihan sudah ada." });
+        return;
+      }
+      throw err;
+    }
+  }
+);
+
+router.put(
+  "/registrations/locations/:id",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const { name, address, quota, active } = req.body as {
+      name?: string;
+      address?: string;
+      quota?: number | string | null;
+      active?: boolean | number;
+    };
+    if (!name?.trim()) {
+      res.status(400).json({ error: "Nama lokasi latihan wajib diisi." });
+      return;
+    }
+    const parsedQuota =
+      quota === "" || quota === null || quota === undefined
+        ? null
+        : Math.max(0, Math.floor(Number(quota)));
+    if (parsedQuota !== null && !Number.isFinite(parsedQuota)) {
+      res.status(400).json({ error: "Kuota harus berupa angka." });
+      return;
+    }
+
+    const db = getDb();
+    const existing = db
+      .prepare("SELECT id, name FROM registration_locations WHERE id = ?")
+      .get(id) as { id: number; name: string } | undefined;
+    if (!existing) {
+      res.status(404).json({ error: "Lokasi latihan tidak ditemukan." });
+      return;
+    }
+
+    db.exec("BEGIN");
+    try {
+      db.prepare(
+        `UPDATE registration_locations
+         SET name = ?, address = ?, quota = ?, active = ?
+         WHERE id = ?`
+      ).run(
+        name.trim(),
+        (address || "").trim(),
+        parsedQuota,
+        active === undefined ? 1 : active ? 1 : 0,
+        id
+      );
+
+      if (existing.name !== name.trim()) {
+        db.prepare(
+          "UPDATE registrations SET training_location = ? WHERE training_location = ?"
+        ).run(name.trim(), existing.name);
+      }
+      db.exec("COMMIT");
+      const updated = db
+        .prepare("SELECT * FROM registration_locations WHERE id = ?")
+        .get(id);
+      res.json({ location: updated });
+    } catch (err) {
+      db.exec("ROLLBACK");
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("UNIQUE")) {
+        res.status(409).json({ error: "Nama lokasi latihan sudah digunakan." });
+        return;
+      }
+      throw err;
+    }
+  }
+);
+
+router.delete(
+  "/registrations/locations/:id",
+  requireAuth,
+  requireRole("admin"),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const db = getDb();
+    const info = db
+      .prepare("DELETE FROM registration_locations WHERE id = ?")
+      .run(id);
+    if (info.changes === 0) {
+      res.status(404).json({ error: "Lokasi latihan tidak ditemukan." });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
 
 // ADMIN: Update Registration Settings
 router.put(
@@ -422,6 +613,7 @@ router.post(
           school_grade: string;
           shirt_size: string;
           has_swimming_course: string;
+          training_location: string;
           desired_class_id: number | null;
           parent_name: string;
           parent_phone: string;
@@ -459,6 +651,7 @@ router.post(
       reg.school_origin ? `Sekolah: ${reg.school_origin} (${reg.school_grade || "-"})` : "",
       reg.shirt_size ? `Ukuran Kaos: ${reg.shirt_size}` : "",
       reg.has_swimming_course ? `Sudah Pernah Kursus Renang: ${reg.has_swimming_course}` : "",
+      reg.training_location ? `Lokasi Latihan: ${reg.training_location}` : "",
       reg.address ? `Alamat: ${reg.address}` : "",
     ].filter(Boolean);
 

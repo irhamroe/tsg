@@ -269,6 +269,7 @@ export interface RegistrationItem {
   school_grade: string;
   shirt_size: string;
   has_swimming_course: string;
+  training_location: string;
   desired_class_id: number | null;
   desired_class_name?: string | null;
   parent_name: string;
@@ -278,6 +279,16 @@ export interface RegistrationItem {
   converted_student_id: number | null;
   converted_nis?: string | null;
   created_at: string;
+}
+
+export interface RegistrationLocation {
+  id: number;
+  name: string;
+  address: string;
+  quota: number | null;
+  active: number;
+  registered_count: number;
+  remaining_quota: number | null;
 }
 
 export interface RegistrationSettings {
@@ -326,6 +337,7 @@ export interface PublicSiteData {
     total_classes: number;
     total_achievements: number;
   };
+  registration_locations?: RegistrationLocation[];
 }
 
 export interface DashboardData {

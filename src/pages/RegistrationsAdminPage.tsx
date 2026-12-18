@@ -4,7 +4,9 @@ import {
   ClipboardList,
   Eye,
   Globe,
+  MapPin,
   MessageCircle,
+  Plus,
   Printer,
   Save,
   Search,
@@ -18,6 +20,7 @@ import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, normalizeWaPhone } from "../lib/format";
 import type {
   RegistrationItem,
+  RegistrationLocation,
   RegistrationSettings,
   RegistrationStatus,
   SwimClass,
@@ -40,6 +43,14 @@ export function RegistrationsAdminPage({
   const [items, setItems] = useState<RegistrationItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [classes, setClasses] = useState<SwimClass[]>([]);
+  const [locations, setLocations] = useState<RegistrationLocation[]>([]);
+  const [locDrafts, setLocDrafts] = useState<
+    Record<number, { name: string; address: string; quota: string; active: boolean }>
+  >({});
+  const [newLocName, setNewLocName] = useState("");
+  const [newLocAddress, setNewLocAddress] = useState("");
+  const [newLocQuota, setNewLocQuota] = useState("30");
+  const [savingLocId, setSavingLocId] = useState<number | "new" | null>(null);
   const [settings, setSettings] = useState<RegistrationSettings>({
     registration_open: "1",
     registration_min_age: "15",
@@ -81,12 +92,27 @@ export function RegistrationsAdminPage({
           registrations: RegistrationItem[];
           summary: Summary;
           settings: RegistrationSettings;
+          locations: RegistrationLocation[];
         }>(`/api/registrations?${qs.toString()}`),
         apiFetch<{ classes: SwimClass[] }>("/api/classes"),
       ]);
       setItems(rRes.registrations);
       setSummary(rRes.summary);
       setSettings(rRes.settings);
+      setLocations(rRes.locations || []);
+      const drafts: Record<
+        number,
+        { name: string; address: string; quota: string; active: boolean }
+      > = {};
+      for (const l of rRes.locations || []) {
+        drafts[l.id] = {
+          name: l.name,
+          address: l.address || "",
+          quota: l.quota === null || l.quota === undefined ? "" : String(l.quota),
+          active: l.active === 1,
+        };
+      }
+      setLocDrafts(drafts);
       setClasses(cRes.classes);
     } finally {
       setLoading(false);
@@ -119,6 +145,74 @@ export function RegistrationsAdminPage({
     } finally {
       setSavingSettings(false);
     }
+  }
+
+  async function saveLocationQuota(locId: number) {
+    const d = locDrafts[locId];
+    if (!d) return;
+    setSavingLocId(locId);
+    setToast(null);
+    try {
+      await apiFetch(`/api/registrations/locations/${locId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: d.name,
+          address: d.address,
+          quota: d.quota.trim() === "" ? null : Number(d.quota),
+          active: d.active,
+        }),
+      });
+      setToast({
+        type: "ok",
+        text: `Kuota lokasi "${d.name}" berhasil diperbarui.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof ApiError ? err.message : "Gagal menyimpan lokasi.",
+      });
+    } finally {
+      setSavingLocId(null);
+    }
+  }
+
+  async function addLocation(e: FormEvent) {
+    e.preventDefault();
+    if (!newLocName.trim()) return;
+    setSavingLocId("new");
+    setToast(null);
+    try {
+      await apiFetch("/api/registrations/locations", {
+        method: "POST",
+        body: JSON.stringify({
+          name: newLocName,
+          address: newLocAddress,
+          quota: newLocQuota.trim() === "" ? null : Number(newLocQuota),
+        }),
+      });
+      setNewLocName("");
+      setNewLocAddress("");
+      setNewLocQuota("30");
+      setToast({ type: "ok", text: "Lokasi latihan baru ditambahkan." });
+      await loadAll();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text: err instanceof ApiError ? err.message : "Gagal menambah lokasi.",
+      });
+    } finally {
+      setSavingLocId(null);
+    }
+  }
+
+  async function deleteLocation(loc: RegistrationLocation) {
+    if (!window.confirm(`Hapus lokasi latihan "${loc.name}"?`)) return;
+    await apiFetch(`/api/registrations/locations/${loc.id}`, {
+      method: "DELETE",
+    });
+    setToast({ type: "ok", text: `Lokasi "${loc.name}" dihapus.` });
+    await loadAll();
   }
 
   async function updateStatus(
@@ -332,6 +426,51 @@ export function RegistrationsAdminPage({
             </div>
           )}
 
+          {locations.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {locations.map((loc) => {
+                const isFull =
+                  loc.remaining_quota !== null && loc.remaining_quota <= 0;
+                return (
+                  <div
+                    key={loc.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                        <MapPin className="h-4 w-4 text-cyan-600 shrink-0" />
+                        <span className="truncate">{loc.name}</span>
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {loc.address || "-"}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                          isFull
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-cyan-50 text-cyan-800"
+                        }`}
+                      >
+                        {loc.quota === null
+                          ? `${loc.registered_count} / ∞`
+                          : `${loc.registered_count} / ${loc.quota} Kuota`}
+                      </span>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {loc.quota === null
+                          ? "Tanpa batas"
+                          : isFull
+                          ? "Kuota penuh"
+                          : `Sisa ${loc.remaining_quota}`}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-500">
@@ -410,6 +549,9 @@ export function RegistrationsAdminPage({
                         <p className="text-xs text-slate-500">
                           {item.gender === "L" ? "Putra" : "Putri"} • Minat:{" "}
                           <strong>{item.desired_class_name || "Umum"}</strong>
+                          {item.training_location
+                            ? ` • Lokasi: ${item.training_location}`
+                            : ""}
                         </p>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
@@ -504,6 +646,7 @@ export function RegistrationsAdminPage({
         </>
       ) : (
         /* Tab Pengaturan Form Pendaftaran & Pengumuman */
+        <div className="space-y-6">
         <form
           onSubmit={saveSettings}
           className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
@@ -747,6 +890,161 @@ export function RegistrationsAdminPage({
             </button>
           </div>
         </form>
+
+        {/* Pengaturan Kuota Pendaftar per Lokasi Latihan */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Kuota Pendaftar per Lokasi Latihan
+            </h2>
+            <p className="text-xs text-slate-500">
+              Atur batas maksimal pendaftar untuk masing-masing kolam latihan
+              (kosongkan kolom kuota jika tanpa batas).
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {locations.map((loc) => {
+              const d = locDrafts[loc.id] || {
+                name: loc.name,
+                address: loc.address,
+                quota: loc.quota === null ? "" : String(loc.quota),
+                active: loc.active === 1,
+              };
+              return (
+                <div
+                  key={loc.id}
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 lg:grid-cols-12 lg:items-end"
+                >
+                  <div className="lg:col-span-4">
+                    <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Nama Lokasi Latihan
+                    </label>
+                    <input
+                      type="text"
+                      value={d.name}
+                      onChange={(e) =>
+                        setLocDrafts((prev) => ({
+                          ...prev,
+                          [loc.id]: { ...d, name: e.target.value },
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div className="lg:col-span-4">
+                    <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Alamat Lokasi
+                    </label>
+                    <input
+                      type="text"
+                      value={d.address}
+                      onChange={(e) =>
+                        setLocDrafts((prev) => ({
+                          ...prev,
+                          [loc.id]: { ...d, address: e.target.value },
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
+                      Kuota (Terisi: {loc.registered_count})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={d.quota}
+                      onChange={(e) =>
+                        setLocDrafts((prev) => ({
+                          ...prev,
+                          [loc.id]: { ...d, quota: e.target.value },
+                        }))
+                      }
+                      placeholder="Tanpa batas"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2 lg:col-span-2">
+                    <button
+                      type="button"
+                      onClick={() => saveLocationQuota(loc.id)}
+                      disabled={savingLocId === loc.id}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-cyan-600 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingLocId === loc.id ? "..." : "Simpan"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteLocation(loc)}
+                      className="rounded-xl border border-slate-200 bg-white p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      title="Hapus Lokasi"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tambah Lokasi Baru */}
+          <form
+            onSubmit={addLocation}
+            className="grid grid-cols-1 gap-3 rounded-xl border border-dashed border-cyan-300 bg-cyan-50/40 p-4 sm:grid-cols-12 sm:items-end"
+          >
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] font-bold uppercase text-cyan-800">
+                Tambah Lokasi Baru
+              </label>
+              <input
+                type="text"
+                required
+                value={newLocName}
+                onChange={(e) => setNewLocName(e.target.value)}
+                placeholder="Nama kolam baru..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="mb-1 block text-[11px] font-bold uppercase text-cyan-800">
+                Alamat
+              </label>
+              <input
+                type="text"
+                value={newLocAddress}
+                onChange={(e) => setNewLocAddress(e.target.value)}
+                placeholder="Alamat kolam..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-bold uppercase text-cyan-800">
+                Kuota
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={newLocQuota}
+                onChange={(e) => setNewLocQuota(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                disabled={savingLocId === "new"}
+                className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                Tambah
+              </button>
+            </div>
+          </form>
+        </div>
+        </div>
       )}
 
       {/* Modal Detail & Cetak Formulir (Mirip format gambar) */}
@@ -843,6 +1141,10 @@ export function RegistrationsAdminPage({
                     [
                       "Sudah pernah kursus renang ?",
                       detailItem.has_swimming_course || "-",
+                    ],
+                    [
+                      "Lokasi Latihan",
+                      detailItem.training_location || "-",
                     ],
                     [
                       "Program Diminati",

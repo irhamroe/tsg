@@ -92,6 +92,27 @@ router.get("/public/site", (_req, res) => {
     )
     .get();
 
+  const registrationLocations = db
+    .prepare(
+      `SELECT l.id, l.name, l.address, l.quota, l.active,
+        (SELECT COUNT(*) FROM registrations r
+         WHERE r.training_location = l.name AND r.status != 'ditolak') as registered_count
+       FROM registration_locations l
+       WHERE l.active = 1
+       ORDER BY l.id ASC`
+    )
+    .all()
+    .map((row: Record<string, unknown>) => {
+      const quota = row.quota === null || row.quota === undefined ? null : Number(row.quota);
+      const registered = Number(row.registered_count || 0);
+      return {
+        ...row,
+        quota,
+        registered_count: registered,
+        remaining_quota: quota === null ? null : Math.max(0, quota - registered),
+      };
+    });
+
   res.json({
     settings,
     classes,
@@ -101,6 +122,7 @@ router.get("/public/site", (_req, res) => {
     news,
     achievements,
     stats,
+    registration_locations: registrationLocations,
   });
 });
 

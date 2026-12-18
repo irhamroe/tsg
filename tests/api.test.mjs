@@ -287,7 +287,22 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(overAge.status, 400);
     assert.match(overAge.data.error, /maksimal pendaftaran \(18 tahun\)/i);
 
-    // Age within 6..18 succeeds (born 2010 -> 16 yrs)
+    // Admin checks locations & sets quota of Kolam Renang Tlogomas to 1
+    const listBefore = await request("GET", "/api/registrations", null, adminToken);
+    const tlogomas = listBefore.data.locations.find((l) =>
+      l.name.includes("Tlogomas")
+    );
+    assert.ok(tlogomas);
+
+    const setQuota = await request(
+      "PUT",
+      `/api/registrations/locations/${tlogomas.id}`,
+      { name: tlogomas.name, address: tlogomas.address, quota: 1, active: 1 },
+      adminToken
+    );
+    assert.equal(setQuota.status, 200);
+
+    // Age within 6..18 succeeds (born 2010 -> 16 yrs) & consumes the 1 quota slot
     const submit = await request("POST", "/api/public/registrations", {
       full_name: "Arjuna Pratama",
       nickname: "Juna",
@@ -300,13 +315,27 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       school_grade: "Kelas 9 SMP",
       shirt_size: "M Dewasa",
       has_swimming_course: "Sudah pernah",
+      training_location: tlogomas.name,
       parent_name: "Bapak Pratama",
       parent_phone: "081233334444",
     });
     assert.equal(submit.status, 201);
     assert.equal(submit.data.registration.has_swimming_course, "Sudah pernah");
+    assert.equal(submit.data.registration.training_location, tlogomas.name);
     assert.ok(submit.data.registration.reg_no.startsWith("REG-"));
     const regId = submit.data.registration.id;
+
+    // Second registration for same full location should be rejected
+    const fullReject = await request("POST", "/api/public/registrations", {
+      full_name: "Budi Kedua",
+      birth_date: "2010-05-10",
+      has_swimming_course: "Belum pernah",
+      training_location: tlogomas.name,
+      parent_name: "Wali Budi",
+      parent_phone: "081233334445",
+    });
+    assert.equal(fullReject.status, 400);
+    assert.match(fullReject.data.error, /kuota.*penuh/i);
 
     // Admin lists registrations and approves into active student
     const list = await request("GET", "/api/registrations", null, adminToken);

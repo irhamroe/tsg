@@ -149,7 +149,6 @@ export function App() {
       user={user}
       activePage={safePage}
       onNavigate={setPage}
-      onViewWebsite={() => navigateView("website", "/")}
       onLogout={handleLogout}
     >
       {safePage === "parent-portal" && <ParentPortalPage />}

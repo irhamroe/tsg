@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Award,
   BookOpen,
@@ -12,7 +12,6 @@ import {
   Database,
   FileText,
   Globe,
-  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,7 +24,6 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { apiFetch, ApiError } from "../lib/api";
 import type { User } from "../types";
 import { BrandLogo } from "./BrandLogo";
 
@@ -51,7 +49,6 @@ interface LayoutProps {
   user: User;
   activePage: NavPage;
   onNavigate: (page: NavPage) => void;
-  onViewWebsite: () => void;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -60,53 +57,10 @@ export function Layout({
   user,
   activePage,
   onNavigate,
-  onViewWebsite,
   onLogout,
   children,
 }: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pwOpen, setPwOpen] = useState(false);
-  const [curPw, setCurPw] = useState("");
-  const [newPw, setNewPw] = useState("");
-  const [confirmPw, setConfirmPw] = useState("");
-  const [pwSaving, setPwSaving] = useState(false);
-  const [pwMsg, setPwMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
-
-  async function handleChangePassword(e: FormEvent) {
-    e.preventDefault();
-    setPwMsg(null);
-    if (newPw.length < 6) {
-      setPwMsg({ type: "err", text: "Password baru minimal 6 karakter." });
-      return;
-    }
-    if (newPw !== confirmPw) {
-      setPwMsg({ type: "err", text: "Konfirmasi password baru tidak cocok." });
-      return;
-    }
-    setPwSaving(true);
-    try {
-      await apiFetch("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify({
-          current_password: curPw,
-          new_password: newPw,
-        }),
-      });
-      setPwMsg({ type: "ok", text: "Password berhasil diperbarui!" });
-      setCurPw("");
-      setNewPw("");
-      setConfirmPw("");
-    } catch (err) {
-      setPwMsg({
-        type: "err",
-        text: err instanceof ApiError ? err.message : "Gagal mengganti password.",
-      });
-    } finally {
-      setPwSaving(false);
-    }
-  }
 
   interface NavLeafItem {
     id: NavPage;
@@ -285,32 +239,22 @@ export function Layout({
     })
     .filter((x): x is NavEntry => x !== null);
 
-  const activeGroupKey =
-    visibleNav.find(
-      (e) => e.kind === "group" && e.items.some((sub) => sub.id === activePage)
-    )?.kind === "group"
-      ? (
-          visibleNav.find(
-            (e) =>
-              e.kind === "group" && e.items.some((sub) => sub.id === activePage)
-          ) as Extract<NavEntry, { kind: "group" }>
-        ).key
-      : null;
+  const activeGroup = visibleNav.find(
+    (e): e is Extract<NavEntry, { kind: "group" }> =>
+      e.kind === "group" && e.items.some((sub) => sub.id === activePage)
+  );
+  const activeGroupKey = activeGroup?.key ?? null;
 
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    activeGroupKey ? { [activeGroupKey]: true } : {}
+  const [openGroupKey, setOpenGroupKey] = useState<string | null>(
+    () => activeGroupKey
   );
 
   useEffect(() => {
-    if (activeGroupKey) {
-      setOpenGroups((prev) =>
-        prev[activeGroupKey] ? prev : { ...prev, [activeGroupKey]: true }
-      );
-    }
+    setOpenGroupKey(activeGroupKey);
   }, [activeGroupKey]);
 
   const toggleGroup = (key: string) => {
-    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+    setOpenGroupKey((prev) => (prev === key ? null : key));
   };
 
   const roleLabel =
@@ -365,7 +309,7 @@ export function Layout({
 
           const GroupIcon = entry.icon;
           const hasActiveChild = entry.items.some((sub) => sub.id === activePage);
-          const isOpen = Boolean(openGroups[entry.key]);
+          const isOpen = openGroupKey === entry.key;
           const submenuId = `tsg-submenu-${entry.key}`;
 
           return (
@@ -425,50 +369,27 @@ export function Layout({
         })}
       </nav>
 
-      {/* User Info & Actions */}
-      <div className="border-t border-slate-800 p-4 space-y-2">
-        <div className="rounded-xl bg-slate-800/70 px-3.5 py-2.5">
-          <p className="truncate text-sm font-bold text-white">{user.name}</p>
-          <div className="mt-0.5 flex items-center gap-2">
+      {/* Login Status + Logout */}
+      <div className="border-t border-slate-800 p-3.5">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-800/70 px-3 py-2.5">
+          <div className="min-w-0">
             <span className="inline-block rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
               {roleLabel}
             </span>
-            <span className="truncate text-xs text-slate-400">
+            <p className="mt-1 truncate text-xs font-medium text-slate-300">
               @{user.username}
-            </span>
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="Keluar Aplikasi"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs font-bold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Keluar</span>
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setPwMsg(null);
-            setPwOpen(true);
-            setMobileOpen(false);
-          }}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-        >
-          <KeyRound className="h-4 w-4" />
-          Ganti Password
-        </button>
-
-        <button
-          type="button"
-          onClick={onViewWebsite}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 transition cursor-pointer"
-        >
-          <Globe className="h-4 w-4" />
-          Lihat Website Publik
-        </button>
-
-        <button
-          type="button"
-          onClick={onLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-rose-500/15 hover:border-rose-500/40 hover:text-rose-300 transition cursor-pointer"
-        >
-          <LogOut className="h-4 w-4" />
-          Keluar Aplikasi
-        </button>
       </div>
     </div>
   );
@@ -486,8 +407,8 @@ export function Layout({
             <p className="font-brand text-xs font-extrabold uppercase text-[#153c78]">
               TIRTA SANI GEMILANG
             </p>
-            <p className="text-[11px] text-slate-500">
-              {roleLabel} • {user.name}
+            <p className="text-[11px] text-slate-600">
+              {roleLabel} • @{user.username}
             </p>
           </div>
         </div>
@@ -526,98 +447,6 @@ export function Layout({
           {children}
         </div>
       </main>
-
-      {/* Modal Ganti Password */}
-      {pwOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                Ganti Password Akun
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPwOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleChangePassword} className="mt-4 space-y-3.5">
-              {pwMsg && (
-                <div
-                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
-                    pwMsg.type === "ok"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-rose-200 bg-rose-50 text-rose-700"
-                  }`}
-                >
-                  {pwMsg.text}
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Password Lama
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={curPw}
-                  onChange={(e) => setCurPw(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Password Baru (min. 6 karakter)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Ulangi Password Baru
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPwOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Tutup
-                </button>
-                <button
-                  type="submit"
-                  disabled={pwSaving}
-                  className="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
-                >
-                  {pwSaving ? "Menyimpan..." : "Simpan Password"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -404,7 +404,9 @@ export function RegistrationsAdminPage({
                           {item.school_grade ? `(${item.school_grade})` : ""}
                         </p>
                         <p className="text-slate-500">
-                          Kaos: <strong>{item.shirt_size || "-"}</strong>
+                          Kaos: <strong>{item.shirt_size || "-"}</strong> •{" "}
+                          Kursus:{" "}
+                          <strong>{item.has_swimming_course || "-"}</strong>
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -783,6 +785,10 @@ export function RegistrationsAdminPage({
                     ["Asal Sekolah", detailItem.school_origin || "-"],
                     ["Kelas", detailItem.school_grade || "-"],
                     ["Ukuran Kaos", detailItem.shirt_size || "-"],
+                    [
+                      "Sudah pernah kursus renang ?",
+                      detailItem.has_swimming_course || "-",
+                    ],
                     [
                       "Program Diminati",
                       detailItem.desired_class_name || "Konsultasi Pelatih",

@@ -1,8 +1,32 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, ClipboardList, Lock, MessageCircle, Send } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
+  Lock,
+  MessageCircle,
+  Send,
+} from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatRupiah, normalizeWaPhone } from "../lib/format";
 import type { RegistrationItem, SwimClass } from "../types";
+
+const MIN_REGISTRATION_AGE = 15;
+
+function calculateAgeYears(birthDateStr: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDateStr.trim());
+  if (!m) return null;
+  const by = Number(m[1]);
+  const bm = Number(m[2]);
+  const bd = Number(m[3]);
+  const now = new Date();
+  const ny = now.getFullYear();
+  const nm = now.getMonth() + 1;
+  const nd = now.getDate();
+  let age = ny - by;
+  if (nm < bm || (nm === bm && nd < bd)) age -= 1;
+  return age;
+}
 
 interface RegistrationFormSectionProps {
   settings: Record<string, string>;
@@ -32,6 +56,7 @@ export function RegistrationFormSection({
   const [schoolOrigin, setSchoolOrigin] = useState("");
   const [schoolGrade, setSchoolGrade] = useState("");
   const [shirtSize, setShirtSize] = useState(shirtSizes[0] || "M Anak");
+  const [hasSwimmingCourse, setHasSwimmingCourse] = useState("");
   const [desiredClassId, setDesiredClassId] = useState<string>(
     classes[0]?.id ? String(classes[0].id) : ""
   );
@@ -46,10 +71,19 @@ export function RegistrationFormSection({
   } | null>(null);
 
   const waAdmin = normalizeWaPhone(settings.whatsapp_number || "6281234567890");
+  const calculatedAge = calculateAgeYears(birthDate);
+  const isUnderAge =
+    calculatedAge !== null && calculatedAge < MIN_REGISTRATION_AGE;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (isUnderAge) {
+      setError(
+        "Usia Anda kurang dari 15 tahun, kembali lagi jika usia Anda sudah 15 tahun."
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -68,6 +102,7 @@ export function RegistrationFormSection({
           school_origin: schoolOrigin,
           school_grade: schoolGrade,
           shirt_size: shirtSize,
+          has_swimming_course: hasSwimmingCourse,
           desired_class_id: desiredClassId ? Number(desiredClassId) : null,
           parent_name: parentName,
           parent_phone: parentPhone,
@@ -82,6 +117,7 @@ export function RegistrationFormSection({
       setPhone("");
       setSchoolOrigin("");
       setSchoolGrade("");
+      setHasSwimmingCourse("");
       setParentName("");
       setParentPhone("");
     } catch (err) {
@@ -253,15 +289,33 @@ export function RegistrationFormSection({
 
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-700">
-                      Tanggal Lahir
+                      Tanggal Lahir * (Minimal usia 15 tahun)
                     </label>
                     <input
                       type="date"
+                      required
                       value={birthDate}
-                      onChange={(e) => setBirthDate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                      onChange={(e) => {
+                        setBirthDate(e.target.value);
+                        setError("");
+                      }}
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none ${
+                        isUnderAge
+                          ? "border-rose-400 bg-rose-50 text-rose-900 focus:border-rose-500"
+                          : "border-slate-200 bg-slate-50/70 focus:border-[#0097b2] focus:bg-white"
+                      }`}
                     />
                   </div>
+
+                  {isUnderAge && (
+                    <div className="sm:col-span-2 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                      <AlertTriangle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-rose-600" />
+                      <span>
+                        Usia Anda kurang dari 15 tahun, kembali lagi jika usia
+                        Anda sudah 15 tahun.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -334,6 +388,22 @@ export function RegistrationFormSection({
 
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-bold text-slate-700">
+                      Sudah pernah kursus renang ? *
+                    </label>
+                    <select
+                      required
+                      value={hasSwimmingCourse}
+                      onChange={(e) => setHasSwimmingCourse(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
+                    >
+                      <option value="">— Pilih Jawaban —</option>
+                      <option value="Belum pernah">Belum pernah</option>
+                      <option value="Sudah pernah">Sudah pernah</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-bold text-slate-700">
                       Program Kelas Renang yang Diminati
                     </label>
                     <select
@@ -398,7 +468,7 @@ export function RegistrationFormSection({
                 </p>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || isUnderAge}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#153c78] to-[#0097b2] px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-60 cursor-pointer sm:w-auto"
                 >
                   <Send className="h-4 w-4" />

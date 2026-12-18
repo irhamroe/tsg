@@ -205,29 +205,16 @@ export function CmsSettingsPage({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">
-              Judul Utama (Hero Title)
-            </label>
-            <input
-              type="text"
-              value={settings.hero_title || ""}
-              onChange={(e) => updateField("hero_title", e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">
-              Teks Tombol CTA Utama
-            </label>
-            <input
-              type="text"
-              value={settings.hero_cta_text || ""}
-              onChange={(e) => updateField("hero_cta_text", e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-            />
-          </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-600">
+            Judul Utama (Hero Title)
+          </label>
+          <input
+            type="text"
+            value={settings.hero_title || ""}
+            onChange={(e) => updateField("hero_title", e.target.value)}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+          />
         </div>
 
         <div>

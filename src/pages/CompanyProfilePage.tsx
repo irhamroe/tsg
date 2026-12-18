@@ -232,20 +232,17 @@ export function CompanyProfilePage() {
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <a
-                  href={waLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-7 py-3.5 text-sm font-extrabold text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 transition"
-                >
-                  <MessageCircle className="h-4.5 w-4.5" />
-                  {s.hero_cta_text || "Daftar Trial Sekarang"}
-                </a>
-                <a
                   href="#program"
-                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-xs hover:bg-white/20 transition"
+                  className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-7 py-3.5 text-sm font-extrabold text-slate-900 shadow-lg shadow-amber-500/30 hover:bg-amber-300 transition"
                 >
                   Lihat Program Kelas
                   <ArrowRight className="h-4 w-4" />
+                </a>
+                <a
+                  href="#pendaftaran"
+                  className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-xs hover:bg-white/20 transition"
+                >
+                  Formulir Pendaftaran
                 </a>
               </div>
 

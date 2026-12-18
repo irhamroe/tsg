@@ -255,23 +255,36 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(cmsDeny.status, 403);
   });
 
-  it("supports public registration form, admin settings, and conversion to student", async () => {
-    // Public submits registration form
+  it("supports public registration form, enforces min age 15, admin settings, and conversion to student", async () => {
+    // Reject registration if age < 15
+    const underAge = await request("POST", "/api/public/registrations", {
+      full_name: "Adik Muda",
+      birth_date: "2017-05-10",
+      has_swimming_course: "Belum pernah",
+      parent_name: "Bapak Muda",
+      parent_phone: "081233334444",
+    });
+    assert.equal(underAge.status, 400);
+    assert.match(underAge.data.error, /kurang dari 15 tahun/i);
+
+    // Public submits registration form (age >= 15)
     const submit = await request("POST", "/api/public/registrations", {
       full_name: "Arjuna Pratama",
       nickname: "Juna",
       gender: "L",
       birth_place: "Malang",
-      birth_date: "2017-05-10",
+      birth_date: "2010-05-10",
       address: "Jl. Mawar No. 12",
       phone: "081200001111",
-      school_origin: "SDN 1 Malang",
-      school_grade: "Kelas 3 SD",
-      shirt_size: "M Anak",
+      school_origin: "SMPN 1 Malang",
+      school_grade: "Kelas 9 SMP",
+      shirt_size: "M Dewasa",
+      has_swimming_course: "Sudah pernah",
       parent_name: "Bapak Pratama",
       parent_phone: "081233334444",
     });
     assert.equal(submit.status, 201);
+    assert.equal(submit.data.registration.has_swimming_course, "Sudah pernah");
     assert.ok(submit.data.registration.reg_no.startsWith("REG-"));
     const regId = submit.data.registration.id;
 

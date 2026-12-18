@@ -47,6 +47,28 @@ function generateNextNis(): string {
   return `${prefix}${String(nextSeq).padStart(3, "0")}`;
 }
 
+function calculateAgeWib(birthDateStr: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDateStr.trim());
+  if (!match) return null;
+  const birthYear = Number(match[1]);
+  const birthMonth = Number(match[2]);
+  const birthDay = Number(match[3]);
+  if (birthMonth < 1 || birthMonth > 12 || birthDay < 1 || birthDay > 31) {
+    return null;
+  }
+
+  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const nowYear = wib.getUTCFullYear();
+  const nowMonth = wib.getUTCMonth() + 1;
+  const nowDay = wib.getUTCDate();
+
+  let age = nowYear - birthYear;
+  if (nowMonth < birthMonth || (nowMonth === birthMonth && nowDay < birthDay)) {
+    age -= 1;
+  }
+  return age;
+}
+
 // PUBLIC: Submit Formulir Pendaftaran (no auth required)
 router.post("/public/registrations", (req, res) => {
   if (getSetting("registration_open", "1") !== "1") {
@@ -70,6 +92,7 @@ router.post("/public/registrations", (req, res) => {
     school_origin,
     school_grade,
     shirt_size,
+    has_swimming_course,
     desired_class_id,
     parent_name,
     parent_phone,
@@ -84,6 +107,7 @@ router.post("/public/registrations", (req, res) => {
     school_origin?: string;
     school_grade?: string;
     shirt_size?: string;
+    has_swimming_course?: string;
     desired_class_id?: number | null;
     parent_name?: string;
     parent_phone?: string;
@@ -97,6 +121,35 @@ router.post("/public/registrations", (req, res) => {
     return;
   }
 
+  if (!birth_date?.trim()) {
+    res.status(400).json({
+      error: "Tanggal lahir peserta wajib diisi.",
+    });
+    return;
+  }
+
+  const age = calculateAgeWib(birth_date);
+  if (age === null) {
+    res.status(400).json({
+      error: "Format tanggal lahir tidak valid.",
+    });
+    return;
+  }
+  if (age < 15) {
+    res.status(400).json({
+      error:
+        "Usia Anda kurang dari 15 tahun, kembali lagi jika usia Anda sudah 15 tahun.",
+    });
+    return;
+  }
+
+  if (!has_swimming_course?.trim()) {
+    res.status(400).json({
+      error: "Pertanyaan 'Sudah pernah kursus renang ?' wajib diisi.",
+    });
+    return;
+  }
+
   const db = getDb();
   const regNo = generateNextRegNo();
   const finalGender = gender === "P" ? "P" : "L";
@@ -105,8 +158,8 @@ router.post("/public/registrations", (req, res) => {
     .prepare(
       `INSERT INTO registrations
        (reg_no, full_name, nickname, gender, birth_place, birth_date, address, phone,
-        school_origin, school_grade, shirt_size, desired_class_id, parent_name, parent_phone, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
+        school_origin, school_grade, shirt_size, has_swimming_course, desired_class_id, parent_name, parent_phone, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'baru')`
     )
     .run(
       regNo,
@@ -114,12 +167,13 @@ router.post("/public/registrations", (req, res) => {
       (nickname || "").trim(),
       finalGender,
       (birth_place || "").trim(),
-      (birth_date || "").trim(),
+      birth_date.trim(),
       (address || "").trim(),
       (phone || "").trim(),
       (school_origin || "").trim(),
       (school_grade || "").trim(),
       (shirt_size || "").trim(),
+      has_swimming_course.trim(),
       desired_class_id ? Number(desired_class_id) : null,
       parent_name.trim(),
       parent_phone.trim()
@@ -326,6 +380,7 @@ router.post(
           school_origin: string;
           school_grade: string;
           shirt_size: string;
+          has_swimming_course: string;
           desired_class_id: number | null;
           parent_name: string;
           parent_phone: string;
@@ -362,6 +417,7 @@ router.post(
       reg.birth_place ? `Tempat Lahir: ${reg.birth_place}` : "",
       reg.school_origin ? `Sekolah: ${reg.school_origin} (${reg.school_grade || "-"})` : "",
       reg.shirt_size ? `Ukuran Kaos: ${reg.shirt_size}` : "",
+      reg.has_swimming_course ? `Sudah Pernah Kursus Renang: ${reg.has_swimming_course}` : "",
       reg.address ? `Alamat: ${reg.address}` : "",
     ].filter(Boolean);
 

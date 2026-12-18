@@ -271,6 +271,7 @@ function initSchema(db: DatabaseSync): void {
       school_origin TEXT NOT NULL DEFAULT '',
       school_grade TEXT NOT NULL DEFAULT '',
       shirt_size TEXT NOT NULL DEFAULT '',
+      has_swimming_course TEXT NOT NULL DEFAULT '',
       desired_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
       parent_name TEXT NOT NULL,
       parent_phone TEXT NOT NULL,
@@ -297,6 +298,7 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "coach_attendance", "photo_data", "TEXT NOT NULL DEFAULT ''");
 
   addColumnIfMissing(db, "spp_payments", "bill_type", "TEXT NOT NULL DEFAULT 'reguler'");
+  addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db
@@ -589,7 +591,7 @@ function seedExtendedModules(db: DatabaseSync): void {
       hero_title: "Wujudkan Potensi Renang Terbaik Bersama Tirta Sani Gemilang",
       hero_subtitle:
         "Program pembinaan renang terstruktur mulai dari kelas Pemula (3x/minggu) hingga pembinaan atlet Prestasi dengan sistem pemantauan kehadiran, rapor digital, dan grafik performa modern.",
-      hero_cta_text: "Daftar Trial Gratis",
+      hero_cta_text: "",
       about_title: "Tentang Club Renang Tirta Sani Gemilang",
       about_description:
         "Tirta Sani Gemilang adalah klub renang pembinaan usia dini hingga atlet prestasi yang mengedepankan teknik renang yang benar, keamanan di air, kedisiplinan latihan, serta transparansi perkembangan atlet kepada orang tua.",

@@ -268,6 +268,7 @@ export interface RegistrationItem {
   school_origin: string;
   school_grade: string;
   shirt_size: string;
+  has_swimming_course: string;
   desired_class_id: number | null;
   desired_class_name?: string | null;
   parent_name: string;

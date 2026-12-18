@@ -275,10 +275,10 @@ export function StudentsPage({ user }: { user: User }) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Data Siswa & Keanggotaan
+            Data Atlet & Keanggotaan
           </h1>
           <p className="text-sm text-slate-500">
-            Identitas siswa, periode pembelajaran, status keanggotaan
+            Identitas atlet, periode pembelajaran, status keanggotaan
             (aktif/cuti/nonaktif), riwayat cuti, kenaikan kelas & akun orang tua.
           </p>
         </div>

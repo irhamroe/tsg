@@ -1,10 +1,15 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Award,
+  BookOpen,
   Calendar,
   CalendarCheck,
+  ChevronDown,
+  ClipboardCheck,
   ClipboardList,
+  Coins,
   CreditCard,
+  Database,
   FileText,
   Globe,
   KeyRound,
@@ -12,9 +17,11 @@ import {
   LogOut,
   Menu,
   Newspaper,
+  ShieldCheck,
   Trophy,
   UserCheck,
   Users,
+  Wallet,
   Waves,
   X,
 } from "lucide-react";
@@ -31,10 +38,12 @@ export type NavPage =
   | "student-attendance"
   | "coach-attendance"
   | "spp"
+  | "coach-honor"
   | "reports"
   | "competitions"
   | "students"
   | "coaches"
+  | "users"
   | "classes"
   | "parent-portal";
 
@@ -99,99 +108,210 @@ export function Layout({
     }
   }
 
-  const navItems: Array<{
+  interface NavLeafItem {
     id: NavPage;
     label: string;
     icon: typeof LayoutDashboard;
     roles: Array<User["role"]>;
-  }> = [
+  }
+
+  type NavEntry =
+    | {
+        kind: "item";
+        id: NavPage;
+        label: string;
+        icon: typeof LayoutDashboard;
+        roles: Array<User["role"]>;
+      }
+    | {
+        kind: "group";
+        key: string;
+        label: string;
+        icon: typeof LayoutDashboard;
+        items: NavLeafItem[];
+      };
+
+  const navEntries: NavEntry[] = [
     {
+      kind: "item",
       id: "parent-portal",
       label: "Portal Orang Tua",
       icon: LayoutDashboard,
       roles: ["parent"],
     },
     {
+      kind: "item",
       id: "dashboard",
       label: "Dashboard",
       icon: LayoutDashboard,
       roles: ["admin", "coach"],
     },
     {
-      id: "cms",
-      label: "Kelola Website (CMS)",
+      kind: "group",
+      key: "website",
+      label: "Website",
       icon: Globe,
-      roles: ["admin"],
+      items: [
+        {
+          id: "cms",
+          label: "Kelola Website",
+          icon: Globe,
+          roles: ["admin"],
+        },
+        {
+          id: "news",
+          label: "Berita & Artikel",
+          icon: Newspaper,
+          roles: ["admin"],
+        },
+      ],
     },
     {
-      id: "news",
-      label: "Berita & Artikel",
-      icon: Newspaper,
-      roles: ["admin"],
-    },
-    {
+      kind: "item",
       id: "registrations",
-      label: "Pendaftaran Online",
+      label: "Pendaftaran Atlet",
       icon: ClipboardList,
       roles: ["admin"],
     },
     {
-      id: "schedules",
-      label: "Jadwal Latihan",
-      icon: Calendar,
-      roles: ["admin", "coach"],
+      kind: "group",
+      key: "absensi",
+      label: "Absensi",
+      icon: ClipboardCheck,
+      items: [
+        {
+          id: "student-attendance",
+          label: "Absensi Atlet",
+          icon: CalendarCheck,
+          roles: ["admin", "coach"],
+        },
+        {
+          id: "coach-attendance",
+          label: "Absensi Pelatih",
+          icon: UserCheck,
+          roles: ["admin", "coach"],
+        },
+      ],
     },
     {
-      id: "student-attendance",
-      label: "Absensi Siswa",
-      icon: CalendarCheck,
-      roles: ["admin", "coach"],
+      kind: "group",
+      key: "akademik",
+      label: "Akademik",
+      icon: BookOpen,
+      items: [
+        {
+          id: "reports",
+          label: "Rapor Atlet",
+          icon: FileText,
+          roles: ["admin", "coach"],
+        },
+        {
+          id: "competitions",
+          label: "Kejuaraan",
+          icon: Trophy,
+          roles: ["admin", "coach"],
+        },
+      ],
     },
     {
-      id: "coach-attendance",
-      label: "Absensi Pelatih",
-      icon: UserCheck,
-      roles: ["admin", "coach"],
+      kind: "group",
+      key: "keuangan",
+      label: "Keuangan",
+      icon: Wallet,
+      items: [
+        {
+          id: "spp",
+          label: "Pembayaran SPP",
+          icon: CreditCard,
+          roles: ["admin"],
+        },
+        {
+          id: "coach-honor",
+          label: "Honor Pelatih",
+          icon: Coins,
+          roles: ["admin"],
+        },
+      ],
     },
     {
-      id: "spp",
-      label: "Pembayaran SPP",
-      icon: CreditCard,
-      roles: ["admin"],
-    },
-    {
-      id: "reports",
-      label: "Rapor Digital",
-      icon: FileText,
-      roles: ["admin", "coach"],
-    },
-    {
-      id: "competitions",
-      label: "Kejuaraan & Grafik",
-      icon: Trophy,
-      roles: ["admin", "coach"],
-    },
-    {
-      id: "students",
-      label: "Data Siswa & Cuti",
-      icon: Users,
-      roles: ["admin", "coach"],
-    },
-    {
-      id: "coaches",
-      label: "Data Pelatih",
-      icon: Award,
-      roles: ["admin"],
-    },
-    {
-      id: "classes",
-      label: "Kelas & Tarif",
-      icon: Waves,
-      roles: ["admin"],
+      kind: "group",
+      key: "master-data",
+      label: "Master Data",
+      icon: Database,
+      items: [
+        {
+          id: "students",
+          label: "Data Atlet",
+          icon: Users,
+          roles: ["admin", "coach"],
+        },
+        {
+          id: "coaches",
+          label: "Data Pelatih",
+          icon: Award,
+          roles: ["admin"],
+        },
+        {
+          id: "users",
+          label: "Manajemen Pengguna",
+          icon: ShieldCheck,
+          roles: ["admin"],
+        },
+        {
+          id: "classes",
+          label: "Kelas dan Tarif",
+          icon: Waves,
+          roles: ["admin"],
+        },
+        {
+          id: "schedules",
+          label: "Jadwal Latihan",
+          icon: Calendar,
+          roles: ["admin", "coach"],
+        },
+      ],
     },
   ];
 
-  const visibleNav = navItems.filter((item) => item.roles.includes(user.role));
+  const visibleNav = navEntries
+    .map((entry) => {
+      if (entry.kind === "item") {
+        return entry.roles.includes(user.role) ? entry : null;
+      }
+      const allowedItems = entry.items.filter((sub) =>
+        sub.roles.includes(user.role)
+      );
+      return allowedItems.length > 0 ? { ...entry, items: allowedItems } : null;
+    })
+    .filter((x): x is NavEntry => x !== null);
+
+  const activeGroupKey =
+    visibleNav.find(
+      (e) => e.kind === "group" && e.items.some((sub) => sub.id === activePage)
+    )?.kind === "group"
+      ? (
+          visibleNav.find(
+            (e) =>
+              e.kind === "group" && e.items.some((sub) => sub.id === activePage)
+          ) as Extract<NavEntry, { kind: "group" }>
+        ).key
+      : null;
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    activeGroupKey ? { [activeGroupKey]: true } : {}
+  );
+
+  useEffect(() => {
+    if (activeGroupKey) {
+      setOpenGroups((prev) =>
+        prev[activeGroupKey] ? prev : { ...prev, [activeGroupKey]: true }
+      );
+    }
+  }, [activeGroupKey]);
+
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const roleLabel =
     user.role === "admin"
@@ -221,24 +341,86 @@ export function Layout({
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {visibleNav.map((item) => {
-          const Icon = item.icon;
-          const active = activePage === item.id;
+      <nav aria-label="Menu Admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {visibleNav.map((entry) => {
+          if (entry.kind === "item") {
+            const Icon = entry.icon;
+            const active = activePage === entry.id;
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => handleSelect(entry.id)}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+                  active
+                    ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30"
+                    : "text-slate-200 hover:bg-slate-800 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{entry.label}</span>
+              </button>
+            );
+          }
+
+          const GroupIcon = entry.icon;
+          const hasActiveChild = entry.items.some((sub) => sub.id === activePage);
+          const isOpen = Boolean(openGroups[entry.key]);
+          const submenuId = `tsg-submenu-${entry.key}`;
+
           return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer ${
-                active
-                  ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </button>
+            <div key={entry.key} className="space-y-1">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={submenuId}
+                onClick={() => toggleGroup(entry.key)}
+                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+                  hasActiveChild
+                    ? "bg-slate-800/90 text-cyan-300"
+                    : "text-slate-200 hover:bg-slate-800 hover:text-white"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <GroupIcon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{entry.label}</span>
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${
+                    isOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isOpen && (
+                <ul
+                  id={submenuId}
+                  className="ml-4 space-y-1 border-l border-slate-700/80 pl-2.5"
+                >
+                  {entry.items.map((sub) => {
+                    const SubIcon = sub.icon;
+                    const active = activePage === sub.id;
+                    return (
+                      <li key={sub.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(sub.id)}
+                          className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+                            active
+                              ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30"
+                              : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                          }`}
+                        >
+                          <SubIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{sub.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           );
         })}
       </nav>

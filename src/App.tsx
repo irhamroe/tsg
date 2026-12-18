@@ -18,6 +18,8 @@ import { StudentsPage } from "./pages/StudentsPage";
 import { CoachesPage } from "./pages/CoachesPage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { ParentPortalPage } from "./pages/ParentPortalPage";
+import { UsersAdminPage } from "./pages/UsersAdminPage";
+import { CoachHonorPage } from "./pages/CoachHonorPage";
 
 type AppView = "website" | "login" | "portal";
 
@@ -133,7 +135,9 @@ export function App() {
       page === "news" ||
       page === "registrations" ||
       page === "spp" ||
+      page === "coach-honor" ||
       page === "coaches" ||
+      page === "users" ||
       page === "classes" ||
       page === "parent-portal")
   ) {
@@ -167,10 +171,12 @@ export function App() {
       {safePage === "student-attendance" && <StudentAttendancePage />}
       {safePage === "coach-attendance" && <CoachAttendancePage user={user} />}
       {safePage === "spp" && <SppPaymentPage />}
+      {safePage === "coach-honor" && <CoachHonorPage />}
       {safePage === "reports" && <ReportsPage user={user} />}
       {safePage === "competitions" && <CompetitionsPage user={user} />}
       {safePage === "students" && <StudentsPage user={user} />}
       {safePage === "coaches" && <CoachesPage />}
+      {safePage === "users" && <UsersAdminPage currentUser={user} />}
       {safePage === "classes" && <ClassesPage />}
     </Layout>
   );

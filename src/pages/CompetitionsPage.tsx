@@ -137,7 +137,7 @@ export function CompetitionsPage({ user }: { user: User }) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Kejuaraan & Grafik Performa Atlet
+            Kejuaraan
           </h1>
           <p className="text-sm text-slate-500">
             Catat hasil lomba, pantau Personal Best (PB), dan bandingkan dengan

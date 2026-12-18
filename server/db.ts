@@ -104,6 +104,7 @@ function initSchema(db: DatabaseSync): void {
       phone TEXT NOT NULL DEFAULT '',
       specialty TEXT NOT NULL DEFAULT '',
       assigned_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+      session_rate INTEGER NOT NULL DEFAULT 100000,
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
@@ -291,6 +292,23 @@ function initSchema(db: DatabaseSync): void {
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS coach_honorariums (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      coach_id INTEGER NOT NULL REFERENCES coaches(id) ON DELETE CASCADE,
+      period_month TEXT NOT NULL,
+      sessions_count INTEGER NOT NULL DEFAULT 0,
+      rate_per_session INTEGER NOT NULL DEFAULT 100000,
+      bonus INTEGER NOT NULL DEFAULT 0,
+      deduction INTEGER NOT NULL DEFAULT 0,
+      total_amount INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL CHECK(status IN ('draft', 'dibayar')) DEFAULT 'draft',
+      paid_at TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(coach_id, period_month)
+    );
   `);
 }
 
@@ -312,6 +330,7 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "training_location", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "student_photo", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coaches", "session_rate", "INTEGER NOT NULL DEFAULT 100000");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db

@@ -289,10 +289,10 @@ export function RegistrationsAdminPage({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Pendaftaran Siswa Baru
+            Pendaftaran Atlet
           </h1>
           <p className="text-sm text-slate-500">
-            Kelola formulir pendaftar dari website publik, terima menjadi siswa
+            Kelola formulir pendaftar dari website publik, terima menjadi atlet
             aktif, dan atur formulir pendaftaran.
           </p>
         </div>

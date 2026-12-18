@@ -396,4 +396,73 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     });
     assert.equal(locked.status, 429);
   });
+
+  it("supports admin user management and coach honorarium calculation", async () => {
+    const adminRes = await request("POST", "/api/auth/login", {
+      username: "admin",
+      password: "admin123",
+    });
+    assert.equal(adminRes.status, 200);
+    const adminToken = adminRes.data.token;
+
+    // Create a new admin user via /api/users
+    const createU = await request(
+      "POST",
+      "/api/users",
+      {
+        username: "operator_tsg",
+        password: "operator123",
+        role: "admin",
+        name: "Operator Klub",
+      },
+      adminToken
+    );
+    assert.equal(createU.status, 201);
+    assert.equal(createU.data.user.username, "operator_tsg");
+
+    const listU = await request("GET", "/api/users", null, adminToken);
+    assert.equal(listU.status, 200);
+    assert.ok(listU.data.users.some((u) => u.username === "operator_tsg"));
+
+    const delU = await request(
+      "DELETE",
+      `/api/users/${createU.data.user.id}`,
+      null,
+      adminToken
+    );
+    assert.equal(delU.status, 200);
+
+    // Coach honorarium generate & mark paid
+    const month = new Date().toISOString().slice(0, 7);
+    const genH = await request(
+      "POST",
+      "/api/honor/generate",
+      { month },
+      adminToken
+    );
+    assert.equal(genH.status, 200);
+    assert.ok(genH.data.items.length >= 1);
+
+    const firstCoach = genH.data.items[0];
+    const payH = await request(
+      "PUT",
+      `/api/honor/${firstCoach.coach_id}`,
+      {
+        period_month: month,
+        sessions_count: 5,
+        rate_per_session: 120000,
+        bonus: 50000,
+        deduction: 0,
+        status: "dibayar",
+        notes: "Test transfer",
+      },
+      adminToken
+    );
+    assert.equal(payH.status, 200);
+    const updated = payH.data.items.find(
+      (i) => i.coach_id === firstCoach.coach_id
+    );
+    assert.equal(updated.total_amount, 650000);
+    assert.equal(updated.status, "dibayar");
+  });
 });

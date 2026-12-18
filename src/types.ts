@@ -398,3 +398,37 @@ export interface DashboardData {
     class_name: string;
   }>;
 }
+
+export interface UserAccountItem {
+  id: number;
+  username: string;
+  role: UserRole;
+  name: string;
+  coach_id: number | null;
+  coach_name?: string | null;
+  coach_code?: string | null;
+  student_id: number | null;
+  student_name?: string | null;
+  student_nis?: string | null;
+  active: number;
+  created_at: string;
+}
+
+export interface CoachHonorariumRow {
+  coach_id: number;
+  coach_code: string;
+  coach_name: string;
+  specialty: string;
+  default_rate: number;
+  attended_sessions: number;
+  honor_id: number | null;
+  sessions_count: number;
+  rate_per_session: number;
+  bonus: number;
+  deduction: number;
+  total_amount: number;
+  status: "draft" | "dibayar";
+  paid_at: string;
+  notes: string;
+  is_saved: number;
+}

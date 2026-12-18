@@ -128,7 +128,7 @@ export function ReportsPage({ user }: { user: User }) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Laporan Pembelajaran & Rapor Digital
+            Rapor Atlet
           </h1>
           <p className="text-sm text-slate-500">
             Hasil tes kenaikan level pemula & rapor perpindahan dari kelas pemula

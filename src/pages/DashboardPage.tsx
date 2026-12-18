@@ -83,7 +83,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-cyan-800 shadow-sm hover:bg-cyan-50 cursor-pointer"
           >
             <CalendarCheck className="h-4 w-4" />
-            Absen Siswa
+            Absen Atlet
           </button>
           <button
             type="button"
@@ -127,7 +127,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Siswa Aktif
+              Atlet Aktif
             </span>
             <div className="rounded-xl bg-cyan-50 p-2 text-cyan-600">
               <Users className="h-5 w-5" />
@@ -144,7 +144,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Absensi Siswa Hari Ini
+              Absensi Atlet Hari Ini
             </span>
             <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
               <CalendarCheck className="h-5 w-5" />

@@ -17,6 +17,8 @@ import schedulesRouter from "./routes/schedules.js";
 import reportsRouter from "./routes/reports.js";
 import competitionsRouter from "./routes/competitions.js";
 import parentRouter from "./routes/parent.js";
+import usersRouter from "./routes/users.js";
+import honorRouter from "./routes/honor.js";
 
 export function createApp() {
   getDb();
@@ -52,6 +54,8 @@ export function createApp() {
   app.use("/api/reports", reportsRouter);
   app.use("/api/competitions", competitionsRouter);
   app.use("/api/parent", parentRouter);
+  app.use("/api/users", usersRouter);
+  app.use("/api/honor", honorRouter);
   app.use("/api/dashboard", dashboardRouter);
 
   const currentDir = path.dirname(fileURLToPath(import.meta.url));

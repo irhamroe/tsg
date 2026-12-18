@@ -181,10 +181,10 @@ export function StudentAttendancePage() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Absensi Siswa Renang
+            Absensi Atlet Renang
           </h1>
           <p className="text-sm text-slate-500">
-            Absensi saat pemanasan berdasarkan daftar siswa per jadwal kelas &
+            Absensi saat pemanasan berdasarkan daftar atlet per jadwal kelas &
             rekap kehadiran bulanan.
           </p>
         </div>

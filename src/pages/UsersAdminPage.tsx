@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  Award,
   Pencil,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
   UserCheck,
+  Users,
   UserX,
+  Waves,
   X,
 } from "lucide-react";
 import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
@@ -229,7 +232,7 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#153c78] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#0f2d5c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Tambah Pengguna
@@ -238,37 +241,80 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
 
       {error && <InlineAlert variant="error" message={error} />}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Total Akun
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">
-            {users.length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Admin
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-indigo-800">
-            {adminCount}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Pelatih
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-sky-800">
-            {coachCount}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
+          <Users
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+              Total Akun
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Users className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-3xl font-extrabold">{users.length}</p>
+          <p className="relative mt-1 text-xs font-medium text-blue-100">
+            Seluruh pengguna terdaftar
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Orang Tua
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
+          <ShieldCheck
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+              Admin
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <ShieldCheck className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-3xl font-extrabold">{adminCount}</p>
+          <p className="relative mt-1 text-xs font-medium text-violet-100">
+            Pengelola portal sistem
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-amber-800">
-            {parentCount}
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
+          <Award
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+              Pelatih
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Award className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-3xl font-extrabold">{coachCount}</p>
+          <p className="relative mt-1 text-xs font-medium text-emerald-100">
+            Akses absensi & rapor atlet
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
+          <Waves
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+              Orang Tua / Atlet
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Waves className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-3xl font-extrabold">{parentCount}</p>
+          <p className="relative mt-1 text-xs font-medium text-amber-100">
+            Akses portal orang tua
           </p>
         </div>
       </div>
@@ -280,9 +326,9 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
               key={r}
               type="button"
               onClick={() => setRoleFilter(r)}
-              className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
                 roleFilter === r
-                  ? "bg-[#153c78] text-white"
+                  ? "bg-blue-600 text-white shadow-xs"
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               }`}
             >

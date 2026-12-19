@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  AlertCircle,
   Banknote,
+  CheckCircle2,
   FilePlus2,
   MessageCircle,
   Printer,
   RotateCcw,
   Search,
+  Wallet,
   X,
 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
@@ -201,7 +204,7 @@ export function SppPaymentPage() {
           type="button"
           onClick={handleGenerateBills}
           disabled={generating}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-cyan-700 disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
         >
           <FilePlus2 className="h-4 w-4" />
           {generating
@@ -212,44 +215,87 @@ export function SppPaymentPage() {
 
       {summary && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase text-slate-500">
-              Total Tagihan ({summary.total_bills} Siswa)
-            </p>
-            <p className="mt-1.5 text-xl font-extrabold text-slate-900">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
+            <Wallet
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                Total Tagihan ({summary.total_bills} Atlet)
+              </span>
+              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                <Wallet className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="relative mt-3 text-2xl font-extrabold">
               {formatRupiah(summary.total_amount)}
             </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase text-slate-500">
-              Pendapatan Terkumpul
+            <p className="relative mt-1 text-xs font-medium text-blue-100">
+              Periode {formatMonthIndo(month)}
             </p>
-            <p className="mt-1.5 text-xl font-extrabold text-emerald-700">
+          </div>
+
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
+            <Banknote
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                Pendapatan Terkumpul
+              </span>
+              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                <Banknote className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="relative mt-3 text-2xl font-extrabold">
               {formatRupiah(summary.total_paid)}
             </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase text-slate-500">
-              Sisa Tunggakan
+            <p className="relative mt-1 text-xs font-medium text-emerald-100">
+              Sudah terbayar lunas & cicilan
             </p>
-            <p className="mt-1.5 text-xl font-extrabold text-rose-600">
+          </div>
+
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
+            <AlertCircle
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+                Sisa Tunggakan
+              </span>
+              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                <AlertCircle className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="relative mt-3 text-2xl font-extrabold">
               {formatRupiah(summary.total_outstanding)}
             </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase text-slate-500">
-              Status Tagihan
+            <p className="relative mt-1 text-xs font-medium text-amber-100">
+              Menunggu pelunasan tagihan
             </p>
-            <p className="mt-1.5 text-sm font-bold text-slate-800">
-              <span className="text-emerald-700">{summary.lunas_count} Lunas</span>{" "}
-              •{" "}
-              <span className="text-amber-600">
-                {summary.sebagian_count} Sebagian
-              </span>{" "}
-              •{" "}
-              <span className="text-rose-600">
-                {summary.belum_lunas_count} Belum
+          </div>
+
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
+            <CheckCircle2
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+            />
+            <div className="relative flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+                Status Tagihan
               </span>
+              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                <CheckCircle2 className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+              </div>
+            </div>
+            <p className="relative mt-3 text-2xl font-extrabold">
+              {summary.lunas_count} Lunas
+            </p>
+            <p className="relative mt-1 text-xs font-medium text-violet-100">
+              {summary.sebagian_count} Sebagian • {summary.belum_lunas_count} Belum Lunas
             </p>
           </div>
         </div>

@@ -385,11 +385,11 @@ export function ParentPortalPage() {
               key={sc.id}
               className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
             >
-              <span className="inline-block rounded-lg bg-cyan-50 px-2.5 py-1 text-xs font-extrabold text-cyan-800">
+              <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-extrabold text-blue-700">
                 {sc.day_of_week}
               </span>
               <p className="mt-2 flex items-center gap-1.5 text-base font-extrabold text-slate-900">
-                <Clock className="h-4 w-4 text-cyan-600" />
+                <Clock className="h-4 w-4 text-blue-600" />
                 {sc.start_time} - {sc.end_time} WIB
               </p>
               <p className="mt-1 text-xs text-slate-600">{sc.location}</p>
@@ -403,16 +403,47 @@ export function ParentPortalPage() {
 
       {tab === "kehadiran" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
-              ["Hadir", data.attendance_stats.hadir, "text-emerald-700 bg-emerald-50"],
-              ["Izin", data.attendance_stats.izin, "text-sky-700 bg-sky-50"],
-              ["Sakit", data.attendance_stats.sakit, "text-amber-700 bg-amber-50"],
-              ["Alpha", data.attendance_stats.alpha, "text-rose-700 bg-rose-50"],
-            ].map(([label, val, cls]) => (
-              <div key={label as string} className={`rounded-2xl p-4 ${cls}`}>
-                <p className="text-xs font-bold uppercase">{label as string}</p>
-                <p className="mt-1 text-2xl font-extrabold">{val as number}</p>
+              {
+                label: "Hadir",
+                val: data.attendance_stats.hadir,
+                gradient: "from-emerald-700 to-emerald-800",
+                sub: "text-emerald-100",
+              },
+              {
+                label: "Izin",
+                val: data.attendance_stats.izin,
+                gradient: "from-blue-600 to-blue-700",
+                sub: "text-blue-100",
+              },
+              {
+                label: "Sakit",
+                val: data.attendance_stats.sakit,
+                gradient: "from-orange-700 to-amber-700",
+                sub: "text-amber-100",
+              },
+              {
+                label: "Alpha",
+                val: data.attendance_stats.alpha,
+                gradient: "from-rose-700 to-rose-800",
+                sub: "text-rose-100",
+              },
+            ].map(({ label, val, gradient, sub }) => (
+              <div
+                key={label}
+                className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${gradient} p-4 text-white shadow-xs`}
+              >
+                <CalendarCheck
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-2 -bottom-2 h-16 w-16 text-white/10"
+                />
+                <p
+                  className={`relative text-[11px] font-bold uppercase tracking-wider ${sub}`}
+                >
+                  {label}
+                </p>
+                <p className="relative mt-2 text-2xl font-extrabold">{val}</p>
               </div>
             ))}
           </div>
@@ -515,7 +546,7 @@ export function ParentPortalPage() {
                 key={r.id}
                 className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
               >
-                <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 text-[11px] font-bold text-cyan-700">
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
                   {r.report_type === "perpindahan_prestasi"
                     ? "Rapor Perpindahan ke Prestasi"
                     : "Rapor Kenaikan Level Pemula"}
@@ -523,7 +554,7 @@ export function ParentPortalPage() {
                 <h3 className="mt-2 text-base font-extrabold text-slate-900">
                   {r.period} ({formatDateIndo(r.test_date)})
                 </h3>
-                <p className="text-xs font-semibold text-cyan-700">
+                <p className="text-xs font-semibold text-blue-700">
                   {r.current_level} → {r.target_level}
                 </p>
                 <div className="mt-3 grid grid-cols-5 gap-2 text-center text-xs">
@@ -599,7 +630,7 @@ export function ParentPortalPage() {
                     <td className="px-4 py-3 text-xs text-slate-600">
                       {c.distance_m}m {c.stroke} ({c.pool_length_m}m)
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-cyan-700">
+                    <td className="px-4 py-3 text-right font-mono font-bold text-blue-700">
                       {formatSwimTime(c.time_seconds)}
                     </td>
                     <td className="px-4 py-3 text-xs font-bold text-amber-700">

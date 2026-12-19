@@ -435,7 +435,7 @@ export function Layout({
   );
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] lg:flex">
+    <div className="tsg-portal-ui min-h-screen bg-[#f4f7fb] text-slate-900 lg:flex">
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
         {sidebarContent}
       </aside>

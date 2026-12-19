@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
+  ClipboardList,
+  Clock,
   CreditCard,
   Eye,
   ImagePlus,
@@ -12,7 +14,9 @@ import {
   Search,
   Trash2,
   UserPlus,
+  Users,
   X,
+  XCircle,
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { useAppAlert } from "../components/ModernAlertProvider";
@@ -436,23 +440,64 @@ export function RegistrationsAdminPage({
       {tab === "list" ? (
         <>
           {summary && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
               {[
-                ["Total", summary.total, "text-slate-900"],
-                ["Baru", summary.baru, "text-sky-700"],
-                ["Diproses", summary.diproses, "text-amber-700"],
-                ["Diterima", summary.diterima, "text-emerald-700"],
-                ["Ditolak", summary.ditolak, "text-rose-700"],
-              ].map(([label, val, cls]) => (
+                {
+                  label: "Total Pendaftar",
+                  val: summary.total,
+                  gradient: "from-blue-600 to-blue-700",
+                  subText: "text-blue-100",
+                  Icon: Users,
+                },
+                {
+                  label: "Baru Masuk",
+                  val: summary.baru,
+                  gradient: "from-sky-700 to-blue-700",
+                  subText: "text-sky-100",
+                  Icon: ClipboardList,
+                },
+                {
+                  label: "Diproses",
+                  val: summary.diproses,
+                  gradient: "from-orange-700 to-amber-700",
+                  subText: "text-amber-100",
+                  Icon: Clock,
+                },
+                {
+                  label: "Diterima",
+                  val: summary.diterima,
+                  gradient: "from-emerald-700 to-emerald-800",
+                  subText: "text-emerald-100",
+                  Icon: CheckCircle2,
+                },
+                {
+                  label: "Ditolak",
+                  val: summary.ditolak,
+                  gradient: "from-rose-700 to-rose-800",
+                  subText: "text-rose-100",
+                  Icon: XCircle,
+                },
+              ].map(({ label, val, gradient, subText, Icon }) => (
                 <div
-                  key={label as string}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                  key={label}
+                  className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${gradient} p-4 text-white shadow-xs`}
                 >
-                  <p className="text-xs font-bold uppercase text-slate-400">
-                    {label as string}
-                  </p>
-                  <p className={`mt-1 text-2xl font-extrabold ${cls}`}>
-                    {val as number}
+                  <Icon
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-3 -bottom-3 h-20 w-20 text-white/10"
+                  />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[11px] font-bold uppercase tracking-wider ${subText}`}
+                    >
+                      {label}
+                    </span>
+                    <div className="rounded-xl border border-white/20 bg-white/15 p-1.5">
+                      <Icon className="h-4 w-4 text-white" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="relative mt-2.5 text-2xl font-extrabold">
+                    {val}
                   </p>
                 </div>
               ))}

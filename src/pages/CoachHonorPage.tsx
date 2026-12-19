@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  CalendarCheck,
   CheckCircle2,
+  Clock,
   Coins,
   Pencil,
   RefreshCw,
@@ -206,13 +208,13 @@ export function CoachHonorPage() {
             value={month}
             onChange={(e) => setMonth(e.target.value)}
             aria-label="Pilih bulan periode honor"
-            className="min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-[#153c78] focus:outline-none"
+            className="min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-blue-600 focus:outline-none"
           />
           <button
             type="button"
             disabled={syncing}
             onClick={handleSyncFromAttendance}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#153c78] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#0f2d5c] disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-60"
           >
             <RefreshCw
               className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`}
@@ -226,36 +228,87 @@ export function CoachHonorPage() {
       {error && <InlineAlert variant="error" message={error} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Total Honor ({formatMonthIndo(month)})
-          </p>
-          <p className="mt-1.5 text-2xl font-extrabold text-slate-900">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
+          <Wallet
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+              Total Honor ({formatMonthIndo(month)})
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Wallet className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
             {formatRupiah(totalHonor)}
           </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Sudah Dibayar
+          <p className="relative mt-1 text-xs font-medium text-blue-100">
+            Akumulasi seluruh pelatih aktif
           </p>
-          <p className="mt-1.5 text-2xl font-extrabold text-emerald-800">
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
+          <CheckCircle2
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+              Sudah Dibayar
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <CheckCircle2 className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
             {formatRupiah(totalPaid)}
           </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Belum Dibayar
+          <p className="relative mt-1 text-xs font-medium text-emerald-100">
+            Honor yang telah disalurkan
           </p>
-          <p className="mt-1.5 text-2xl font-extrabold text-amber-800">
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
+          <Clock
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+              Belum Dibayar
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Clock className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
             {formatRupiah(totalPending)}
           </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Total Sesi Terhitung
+          <p className="relative mt-1 text-xs font-medium text-amber-100">
+            Menunggu proses pencairan
           </p>
-          <p className="mt-1.5 text-2xl font-extrabold text-[#153c78]">
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
+          <CalendarCheck
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+              Total Sesi Terhitung
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <CalendarCheck className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
             {totalSessions} Sesi
+          </p>
+          <p className="relative mt-1 text-xs font-medium text-violet-100">
+            Berdasarkan kehadiran tercatat
           </p>
         </div>
       </div>

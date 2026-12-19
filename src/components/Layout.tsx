@@ -295,22 +295,22 @@ export function Layout({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-[#e0e0df] bg-[#f7f6f6] text-[#201f20]">
+    <div className="flex h-full flex-col border-r border-slate-200 bg-white text-slate-800">
       {/* Brand */}
-      <div className="flex items-center gap-3 border-b border-[#e0e0df] bg-white px-5 py-4">
+      <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
         <BrandLogo size="md" />
         <div className="min-w-0">
-          <p className="font-brand truncate text-xs font-extrabold uppercase text-[#201f20]">
+          <p className="font-brand truncate text-xs font-extrabold uppercase text-[#153c78]">
             TIRTA SANI GEMILANG
           </p>
-          <p className="font-brand-sub text-[9px] font-bold uppercase text-[#2e5bff]">
+          <p className="font-brand-sub text-[9px] font-bold uppercase text-blue-700">
             SWIMMING CLUB
           </p>
         </div>
       </div>
 
-      {/* Nav Links (colored icons preserved) */}
-      <nav aria-label="Menu Portal" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      {/* Nav Links */}
+      <nav aria-label="Menu Admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {visibleNav.map((entry) => {
           if (entry.kind === "item") {
             const Icon = entry.icon;
@@ -320,14 +320,16 @@ export function Layout({
                 key={entry.id}
                 type="button"
                 onClick={() => handleSelect(entry.id)}
-                className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2e5bff] ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
                   active
-                    ? "border border-[#2e5bff]/35 bg-white font-semibold text-[#2e5bff]"
-                    : "border border-transparent text-[#494949] hover:bg-white/80 hover:text-[#201f20]"
+                    ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                    : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
                 }`}
               >
                 <Icon
-                  className={`h-4.5 w-4.5 shrink-0 ${entry.iconColor}`}
+                  className={`h-4.5 w-4.5 shrink-0 ${
+                    active ? "text-blue-700" : entry.iconColor
+                  }`}
                   aria-hidden="true"
                 />
                 <span className="truncate">{entry.label}</span>
@@ -347,22 +349,24 @@ export function Layout({
                 aria-expanded={isOpen}
                 aria-controls={submenuId}
                 onClick={() => toggleGroup(entry.key)}
-                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2e5bff] ${
+                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
                   hasActiveChild
-                    ? "bg-white/90 font-semibold text-[#2e5bff]"
-                    : "text-[#494949] hover:bg-white/80 hover:text-[#201f20]"
+                    ? "bg-slate-100 text-blue-700"
+                    : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <GroupIcon
-                    className={`h-4.5 w-4.5 shrink-0 ${entry.iconColor}`}
+                    className={`h-4.5 w-4.5 shrink-0 ${
+                      hasActiveChild ? "text-blue-700" : entry.iconColor
+                    }`}
                     aria-hidden="true"
                   />
                   <span className="truncate">{entry.label}</span>
                 </span>
                 <ChevronDown
                   aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 text-[#606060] transition-transform duration-150 motion-reduce:transition-none ${
+                  className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150 motion-reduce:transition-none ${
                     isOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -371,7 +375,7 @@ export function Layout({
               {isOpen && (
                 <ul
                   id={submenuId}
-                  className="ml-4 space-y-1 border-l border-[#e0e0df] pl-2.5"
+                  className="ml-4 space-y-1 border-l border-slate-200 pl-2.5"
                 >
                   {entry.items.map((sub) => {
                     const SubIcon = sub.icon;
@@ -381,14 +385,16 @@ export function Layout({
                         <button
                           type="button"
                           onClick={() => handleSelect(sub.id)}
-                          className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2e5bff] ${
+                          className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 ${
                             active
-                              ? "border border-[#2e5bff]/35 bg-white font-semibold text-[#2e5bff]"
-                              : "border border-transparent text-[#494949] hover:bg-white/80 hover:text-[#201f20]"
+                              ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                              : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
                           }`}
                         >
                           <SubIcon
-                            className={`h-4 w-4 shrink-0 ${entry.iconColor}`}
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-blue-700" : entry.iconColor
+                            }`}
                             aria-hidden="true"
                           />
                           <span className="truncate">{sub.label}</span>
@@ -404,13 +410,13 @@ export function Layout({
       </nav>
 
       {/* Login Status + Logout */}
-      <div className="border-t border-[#e0e0df] bg-[#f7f6f6] p-3.5">
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#e0e0df] bg-white px-3 py-2.5">
+      <div className="border-t border-slate-100 p-3.5">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
           <div className="min-w-0">
-            <span className="inline-block rounded-full bg-[#2e5bff] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#fcfcfd]">
+            <span className="inline-block rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-800">
               {roleLabel}
             </span>
-            <p className="mt-1 truncate text-xs font-medium text-[#494949]">
+            <p className="mt-1 truncate text-xs font-semibold text-slate-700">
               @{user.username}
             </p>
           </div>
@@ -418,7 +424,7 @@ export function Layout({
             type="button"
             onClick={onLogout}
             aria-label="Keluar Aplikasi"
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#e0e0df] bg-[#f7f6f6] px-3.5 py-2 text-xs font-semibold text-[#201f20] transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2e5bff]"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Keluar</span>
@@ -429,19 +435,19 @@ export function Layout({
   );
 
   return (
-    <div className="tsg-portal min-h-screen bg-white text-[#201f20] lg:flex">
+    <div className="min-h-screen bg-[#f4f7fb] lg:flex">
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:block lg:w-64">
         {sidebarContent}
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#e0e0df] bg-white px-4 py-3 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm lg:hidden">
         <div className="flex items-center gap-2.5">
           <BrandLogo size="sm" />
           <div>
-            <p className="font-brand text-xs font-extrabold uppercase text-[#201f20]">
+            <p className="font-brand text-xs font-extrabold uppercase text-[#153c78]">
               TIRTA SANI GEMILANG
             </p>
-            <p className="text-[11px] font-medium text-[#606060]">
+            <p className="text-[11px] font-medium text-slate-600">
               {roleLabel} • @{user.username}
             </p>
           </div>
@@ -449,7 +455,7 @@ export function Layout({
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="rounded-full border border-[#e0e0df] bg-[#f7f6f6] p-2.5 text-[#201f20] hover:bg-[#ececeb] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2e5bff]"
+          className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 cursor-pointer"
           aria-label="Buka Menu"
         >
           <Menu className="h-5 w-5" />
@@ -459,14 +465,14 @@ export function Layout({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#141314]/45"
+            className="fixed inset-0 bg-slate-900/50"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] bg-[#f7f6f6]">
+          <div className="relative w-72 max-w-[85vw] bg-white shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-full p-1.5 text-[#606060] hover:bg-[#f7f6f6] hover:text-[#201f20] cursor-pointer"
+              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               aria-label="Tutup Menu"
             >
               <X className="h-5 w-5" />
@@ -476,8 +482,8 @@ export function Layout({
         </div>
       )}
 
-      <main className="flex-1 bg-white lg:pl-64">
-        <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-6">
+      <main className="flex-1 lg:pl-64">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </div>
       </main>

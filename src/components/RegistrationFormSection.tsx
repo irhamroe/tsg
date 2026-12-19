@@ -119,8 +119,10 @@ export function RegistrationFormSection({
     0
   );
   const paymentAccounts = parsePaymentAccountsFromSettings(settings);
+  const effectiveClassId =
+    desiredClassId || (classes[0]?.id ? String(classes[0].id) : "");
   const selectedClassObj =
-    classes.find((c) => String(c.id) === desiredClassId) || null;
+    classes.find((c) => String(c.id) === effectiveClassId) || null;
   const paymentInfo = {
     instruction:
       settings.registration_payment_instruction ??
@@ -317,7 +319,7 @@ export function RegistrationFormSection({
           has_swimming_course: hasSwimmingCourse,
           training_location: trainingLocation || firstAvailableLoc,
           student_photo: studentPhoto,
-          desired_class_id: desiredClassId ? Number(desiredClassId) : null,
+          desired_class_id: effectiveClassId ? Number(effectiveClassId) : null,
           parent_name: parentName,
           parent_phone: parentPhone,
         }),
@@ -842,14 +844,14 @@ export function RegistrationFormSection({
 
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-bold text-slate-700">
-                      Program Kelas Renang yang Diminati
+                      Program Kelas Renang yang Diminati *
                     </label>
                     <select
-                      value={desiredClassId}
+                      required
+                      value={effectiveClassId}
                       onChange={(e) => setDesiredClassId(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm outline-none focus:border-[#0097b2] focus:bg-white"
                     >
-                      <option value="">— Konsultasikan dengan Pelatih —</option>
                       {classes.map((c) => (
                         <option key={c.id} value={c.id}>
                           Kelas {c.name} ({c.sessions_per_week}x/minggu —{" "}
@@ -977,7 +979,7 @@ export function RegistrationFormSection({
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#153c78] to-[#0097b2] px-8 py-3 text-sm font-extrabold text-white shadow-md hover:opacity-95 disabled:opacity-60 cursor-pointer sm:w-auto"
                 >
                   <Send className="h-4 w-4" />
-                  {submitting ? "Mengirim..." : "Kirim Formulir Pendaftaran"}
+                  {submitting ? "Mengirim..." : "Kirim"}
                 </button>
               </div>
             </form>

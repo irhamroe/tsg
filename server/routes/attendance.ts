@@ -195,6 +195,33 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
   const date = (req.query.date as string) || todayDate();
   const db = getDb();
 
+  if (req.user!.role === "coach" && !req.user!.coach_id) {
+    const wib = getWibNow();
+    res.json({
+      date,
+      server_wib_time: wib.hhmm,
+      server_wib_date: wib.ymd,
+      cutoff_hour_wib: 21,
+      summary: {
+        total: 0,
+        hadir: 0,
+        izin: 0,
+        sakit: 0,
+        alpha: 0,
+        belum_absen: 0,
+      },
+      records: [],
+    });
+    return;
+  }
+
+  const conditions = ["c.active = 1"];
+  const params: Array<string | number> = [date];
+  if (req.user!.role === "coach") {
+    conditions.push("c.id = ?");
+    params.push(req.user!.coach_id!);
+  }
+
   const rows = db
     .prepare(
       `SELECT
@@ -221,10 +248,10 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
        LEFT JOIN coach_attendance ca ON ca.coach_id = c.id AND ca.date = ?
        LEFT JOIN classes tcl ON tcl.id = ca.class_id
        LEFT JOIN users u ON u.id = ca.recorded_by
-       WHERE c.active = 1
+       WHERE ${conditions.join(" AND ")}
        ORDER BY c.name ASC`
     )
-    .all(date) as Array<{ coach_id: number; status: string | null }>;
+    .all(...params) as Array<{ coach_id: number; status: string | null }>;
 
   const summary = {
     total: rows.length,
@@ -253,7 +280,7 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
   });
 });
 
-router.post("/coaches", requireRole("admin", "coach"), (req, res) => {
+router.post("/coaches", requireRole("coach"), (req, res) => {
   const { date, records } = req.body as {
     date?: string;
     records?: Array<{
@@ -383,6 +410,18 @@ router.get("/coaches/recap", requireRole("admin", "coach"), (req, res) => {
   const month = (req.query.month as string) || currentMonth();
   const db = getDb();
 
+  if (req.user!.role === "coach" && !req.user!.coach_id) {
+    res.json({ month, recap: [] });
+    return;
+  }
+
+  const conditions = ["c.active = 1"];
+  const params: Array<string | number> = [`${month}-%`];
+  if (req.user!.role === "coach") {
+    conditions.push("c.id = ?");
+    params.push(req.user!.coach_id!);
+  }
+
   const rows = db
     .prepare(
       `SELECT
@@ -398,11 +437,11 @@ router.get("/coaches/recap", requireRole("admin", "coach"), (req, res) => {
        FROM coaches c
        LEFT JOIN classes cl ON cl.id = c.assigned_class_id
        LEFT JOIN coach_attendance ca ON ca.coach_id = c.id AND ca.date LIKE ?
-       WHERE c.active = 1
+       WHERE ${conditions.join(" AND ")}
        GROUP BY c.id
        ORDER BY c.name ASC`
     )
-    .all(`${month}-%`);
+    .all(...params);
 
   res.json({ month, recap: rows });
 });

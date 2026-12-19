@@ -296,28 +296,12 @@ export function CompanyProfilePage({
       </header>
 
       {activeTab === "pendaftaran" ? (
-        <div>
-          <div className="bg-sky-50/70 border-b border-sky-100">
-            <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-              <button
-                type="button"
-                onClick={() => openBerandaSection()}
-                className="text-xs font-extrabold text-[#153c78] hover:text-[#0097b2] cursor-pointer"
-              >
-                ← Kembali ke Beranda
-              </button>
-              <span className="text-xs font-semibold text-slate-500">
-                Menu Pendaftaran Siswa Baru
-              </span>
-            </div>
-          </div>
-          <RegistrationFormSection
-            settings={s}
-            classes={data.classes}
-            locations={data.registration_locations || []}
-            onSubmitted={refreshSite}
-          />
-        </div>
+        <RegistrationFormSection
+          settings={s}
+          classes={data.classes}
+          locations={data.registration_locations || []}
+          onSubmitted={refreshSite}
+        />
       ) : (
         <>
 

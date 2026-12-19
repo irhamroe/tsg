@@ -235,6 +235,48 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     );
     assert.equal(withPhoto.status, 200);
 
+    // Coach daily & recap endpoints only return own coach's attendance
+    const coachDaily = await request(
+      "GET",
+      "/api/attendance/coaches?date=2026-12-12",
+      null,
+      coachToken
+    );
+    assert.equal(coachDaily.status, 200);
+    assert.equal(coachDaily.data.records.length, 1);
+    assert.equal(coachDaily.data.records[0].coach_id, ownCoachId);
+
+    const coachRecap = await request(
+      "GET",
+      "/api/attendance/coaches/recap?month=2026-12",
+      null,
+      coachToken
+    );
+    assert.equal(coachRecap.status, 200);
+    assert.equal(coachRecap.data.recap.length, 1);
+    assert.equal(coachRecap.data.recap[0].coach_id, ownCoachId);
+
+    // Admin can monitor all coaches, but cannot submit coach attendance
+    const adminDaily = await request(
+      "GET",
+      "/api/attendance/coaches?date=2026-12-12",
+      null,
+      adminToken
+    );
+    assert.equal(adminDaily.status, 200);
+    assert.ok(adminDaily.data.records.length > 1);
+
+    const adminSubmitDeny = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [{ coach_id: ownCoachId, status: "hadir" }],
+      },
+      adminToken
+    );
+    assert.equal(adminSubmitDeny.status, 403);
+
     // Coach creates report & competition
     const stuRes = await request("GET", "/api/students", null, coachToken);
     const sid = stuRes.data.students[0].id;

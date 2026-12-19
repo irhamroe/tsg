@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  Award,
   Calendar,
   CalendarCheck,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Save,
   Trophy,
   UserCog,
+  Waves,
 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import {
@@ -94,6 +96,7 @@ export function ParentPortalPage() {
 
   const { student } = data;
   const profileComplete = isAthleteProfileComplete(student);
+  const unpaidCount = data.payments.filter((p) => p.status !== "lunas").length;
   const chartRecs = data.competitions.filter(
     (c) => strokeFilter === "all" || c.stroke === strokeFilter
   );
@@ -145,40 +148,152 @@ export function ParentPortalPage() {
   return (
     <div className="space-y-6">
       {/* Header Profil Atlet */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#153c78] to-[#0097b2] p-6 text-white shadow-lg">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-4">
-            {student.student_photo && (
-              <img
-                src={student.student_photo}
-                alt={`Foto ${student.name}`}
-                className="h-16 w-14 shrink-0 rounded-xl border-2 border-white/40 object-cover bg-white"
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 p-6 text-white shadow-sm">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-4 -bottom-6 grid grid-cols-2 gap-3 opacity-15"
+        >
+          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+        </div>
+
+        <div className="relative flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+              Portal Atlet & Orang Tua
+            </span>
+            <span className="font-mono text-xs font-bold text-blue-100">
+              NIS {student.nis}
+            </span>
+          </div>
+
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-emerald-300"
+            />
+            {student.learning_period} • Status:{" "}
+            <strong className="uppercase">{student.membership_status}</strong>
+          </span>
+        </div>
+
+        <div className="relative mt-4 flex items-center gap-4">
+          {student.student_photo ? (
+            <img
+              src={student.student_photo}
+              alt={`Foto ${student.name}`}
+              className="h-16 w-14 shrink-0 rounded-xl border-2 border-white/40 bg-white object-cover"
+            />
+          ) : (
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 sm:flex">
+              <Waves className="h-7 w-7 text-white" aria-hidden="true" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-extrabold tracking-tight sm:text-2xl">
+              {student.name}
+            </h1>
+            <p className="mt-0.5 text-sm text-blue-100">
+              Tirta Sani Gemilang • Kelas {student.class_name} (
+              {student.training_location || student.level_name})
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 4 Color-Coded KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
+          <Waves
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+              Kategori & Lokasi
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Waves className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
+            {student.class_name}
+          </p>
+          <p className="relative mt-1 text-xs font-medium text-blue-100">
+            Lokasi: {student.training_location || "Belum ditentukan"}
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
+          <CalendarCheck
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+              Kehadiran Latihan
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <CalendarCheck
+                className="h-4.5 w-4.5 text-white"
+                aria-hidden="true"
               />
-            )}
-            <div>
-              <p className="font-brand text-xs font-bold uppercase tracking-wider text-cyan-100">
-                Portal Atlet & Orang Tua - TIRTA SANI GEMILANG
-              </p>
-              <h1 className="mt-1 text-2xl font-extrabold">{student.name}</h1>
-              <p className="mt-1 text-sm text-cyan-50/90">
-                NIS: {student.nis} • Kelas {student.class_name} (
-                {student.training_location || student.level_name}) • Status:{" "}
-                <strong className="uppercase">{student.membership_status}</strong>
-              </p>
             </div>
           </div>
-          <div className="flex gap-3 text-center">
-            <div className="rounded-xl bg-white/15 px-4 py-2 backdrop-blur-xs">
-              <p className="text-xl font-extrabold">
-                {data.attendance_stats.hadir}
-              </p>
-              <p className="text-[11px] text-cyan-100">Total Hadir</p>
-            </div>
-            <div className="rounded-xl bg-white/15 px-4 py-2 backdrop-blur-xs">
-              <p className="text-xl font-extrabold">{data.competitions.length}</p>
-              <p className="text-[11px] text-cyan-100">Catatan Lomba</p>
+          <p className="relative mt-3 text-2xl font-extrabold">
+            {data.attendance_stats.hadir} Hadir
+          </p>
+          <p className="relative mt-1 text-xs font-medium text-emerald-100">
+            Izin: {data.attendance_stats.izin} • Sakit:{" "}
+            {data.attendance_stats.sakit} • Alpha: {data.attendance_stats.alpha}
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
+          <CreditCard
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+              Status SPP
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <CreditCard
+                className="h-4.5 w-4.5 text-white"
+                aria-hidden="true"
+              />
             </div>
           </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
+            {unpaidCount === 0 ? "Lunas" : `${unpaidCount} Tagihan`}
+          </p>
+          <p className="relative mt-1 text-xs font-medium text-amber-100">
+            {data.payments.length} total tagihan tercatat
+          </p>
+        </div>
+
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
+          <Award
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+              Lomba & Rapor
+            </span>
+            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <Trophy className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            </div>
+          </div>
+          <p className="relative mt-3 text-2xl font-extrabold">
+            {data.competitions.length} Lomba
+          </p>
+          <p className="relative mt-1 text-xs font-medium text-violet-100">
+            {data.reports.length} rapor evaluasi digital
+          </p>
         </div>
       </div>
 
@@ -206,7 +321,7 @@ export function ParentPortalPage() {
           <button
             type="button"
             onClick={() => setTab("biodata")}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#153c78] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0f2d5c]"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
           >
             Lengkapi Data Atlet
           </button>
@@ -214,7 +329,7 @@ export function ParentPortalPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
         {[
           { id: "jadwal", label: "Jadwal Latihan", icon: Calendar },
           { id: "kehadiran", label: "Kehadiran Atlet", icon: CalendarCheck },
@@ -242,8 +357,8 @@ export function ParentPortalPage() {
               }
               className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
                 tab === t.id
-                  ? "bg-[#153c78] text-white shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -549,7 +664,7 @@ export function ParentPortalPage() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#153c78] px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#0f2d5c] disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-blue-700 disabled:opacity-60"
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
                 {savingProfile

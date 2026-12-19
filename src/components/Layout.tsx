@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   Newspaper,
+  Settings,
   ShieldCheck,
   Trophy,
   UserCheck,
@@ -31,7 +32,8 @@ export type NavPage =
   | "dashboard"
   | "cms"
   | "news"
-  | "registrations"
+  | "registrations-settings"
+  | "registrations-list"
   | "schedules"
   | "student-attendance"
   | "coach-attendance"
@@ -121,11 +123,24 @@ export function Layout({
       ],
     },
     {
-      kind: "item",
-      id: "registrations",
+      kind: "group",
+      key: "pendaftaran",
       label: "Pendaftaran Atlet",
       icon: ClipboardList,
-      roles: ["admin"],
+      items: [
+        {
+          id: "registrations-settings",
+          label: "Kelola Pendaftaran",
+          icon: Settings,
+          roles: ["admin"],
+        },
+        {
+          id: "registrations-list",
+          label: "Pendaftar",
+          icon: ClipboardList,
+          roles: ["admin"],
+        },
+      ],
     },
     {
       kind: "group",

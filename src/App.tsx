@@ -158,7 +158,8 @@ export function App() {
     user.role === "coach" &&
     (page === "cms" ||
       page === "news" ||
-      page === "registrations" ||
+      page === "registrations-settings" ||
+      page === "registrations-list" ||
       page === "spp" ||
       page === "coach-honor" ||
       page === "coaches" ||
@@ -186,8 +187,19 @@ export function App() {
       {safePage === "news" && (
         <NewsAdminPage onPreviewWebsite={() => navigateView("website", "/")} />
       )}
-      {safePage === "registrations" && (
+      {(safePage === "registrations-settings" ||
+        safePage === "registrations-list") && (
         <RegistrationsAdminPage
+          section={
+            safePage === "registrations-settings" ? "settings" : "list"
+          }
+          onChangeSection={(sec) =>
+            setPage(
+              sec === "settings"
+                ? "registrations-settings"
+                : "registrations-list"
+            )
+          }
           onPreviewWebsite={() => navigateView("website", "/")}
         />
       )}

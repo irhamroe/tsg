@@ -5,7 +5,8 @@
 export function compressImageFile(
   file: File,
   maxWidth = 1024,
-  quality = 0.78
+  quality = 0.78,
+  preserveAlpha = false
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -31,7 +32,12 @@ export function compressImageFile(
           return;
         }
         ctx.drawImage(img, 0, 0, targetW, targetH);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const outputType =
+          preserveAlpha &&
+          (file.type === "image/png" || file.type === "image/webp" || file.type === "image/svg+xml")
+            ? "image/png"
+            : "image/jpeg";
+        resolve(canvas.toDataURL(outputType, quality));
       };
       img.src = dataUrl;
     };

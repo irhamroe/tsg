@@ -314,6 +314,12 @@ export interface RegistrationSettings {
   registration_shirt_sizes: string;
   registration_success_message: string;
   registration_closed_message: string;
+  registration_payment_instruction: string;
+  registration_payment_bank_name: string;
+  registration_payment_bank_logo: string;
+  registration_payment_account_number: string;
+  registration_payment_account_holder: string;
+  registration_payment_whatsapp: string;
 }
 
 export interface PublicSiteData {

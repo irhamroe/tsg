@@ -590,6 +590,13 @@ function seedExtendedModules(db: DatabaseSync): void {
       "Terima kasih! Formulir pendaftaran Anda telah kami terima. Admin Tirta Sani Gemilang akan segera menghubungi Anda melalui WhatsApp.",
     registration_closed_message:
       "Pendaftaran siswa baru saat ini belum dibuka. Silakan pantau pengumuman di website atau hubungi Admin melalui WhatsApp untuk informasi jadwal gelombang berikutnya.",
+    registration_payment_instruction:
+      "Silahkan melakukan pembayaran biaya pendaftaran ke :",
+    registration_payment_bank_name: "Bank BNI",
+    registration_payment_bank_logo: "/logo-bni.png",
+    registration_payment_account_number: "0584903201",
+    registration_payment_account_holder: "Ahmad Muhajir",
+    registration_payment_whatsapp: "",
   };
   const insRegSet = db.prepare(
     "INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)"

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
+  CreditCard,
   Eye,
+  ImagePlus,
   MapPin,
   MessageCircle,
   Plus,
   Printer,
+  RotateCcw,
   Save,
   Search,
   Trash2,
@@ -14,8 +17,10 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { useAppAlert } from "../components/ModernAlertProvider";
+import { RegistrationPaymentInfo } from "../components/RegistrationAlertDialog";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, normalizeWaPhone } from "../lib/format";
+import { compressImageFile } from "../lib/image";
 import type {
   RegistrationItem,
   RegistrationLocation,
@@ -63,6 +68,13 @@ export function RegistrationsAdminPage({
     registration_shirt_sizes: "",
     registration_success_message: "",
     registration_closed_message: "",
+    registration_payment_instruction:
+      "Silahkan melakukan pembayaran biaya pendaftaran ke :",
+    registration_payment_bank_name: "Bank BNI",
+    registration_payment_bank_logo: "/logo-bni.png",
+    registration_payment_account_number: "0584903201",
+    registration_payment_account_holder: "Ahmad Muhajir",
+    registration_payment_whatsapp: "",
   });
 
   const [statusFilter, setStatusFilter] = useState("all");
@@ -140,6 +152,26 @@ export function RegistrationsAdminPage({
       });
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function handleBankLogoUpload(file: File | undefined) {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 480, 0.9, true);
+      setSettings((prev) => ({
+        ...prev,
+        registration_payment_bank_logo: dataUrl,
+      }));
+      setToast({
+        type: "ok",
+        text: "Logo bank berhasil dipilih. Klik Simpan Pengaturan untuk menerapkan.",
+      });
+    } catch {
+      setToast({
+        type: "err",
+        text: "Gagal memproses file logo bank.",
+      });
     }
   }
 
@@ -838,6 +870,183 @@ export function RegistrationsAdminPage({
               }
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
             />
+          </div>
+
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Informasi Pembayaran Biaya Pendaftaran
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Ditampilkan di dialog konfirmasi pendaftar di atas tombol Kirim
+                  Bukti ke Admin.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-600">
+                Teks Pengantar Pembayaran
+              </label>
+              <input
+                type="text"
+                value={settings.registration_payment_instruction}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    registration_payment_instruction: e.target.value,
+                  })
+                }
+                placeholder="Silahkan melakukan pembayaran biaya pendaftaran ke :"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Nama Bank
+                </label>
+                <input
+                  type="text"
+                  value={settings.registration_payment_bank_name}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_bank_name: e.target.value,
+                    })
+                  }
+                  placeholder="Contoh: Bank BNI"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Digunakan sebagai teks alternatif logo (dan ditampilkan jika
+                  logo bank dikosongkan).
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Logo Bank
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
+                    <ImagePlus className="h-4 w-4 text-cyan-700" aria-hidden="true" />
+                    <span>Upload Logo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        handleBankLogoUpload(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        registration_payment_bank_logo: "/logo-bni.png",
+                        registration_payment_bank_name: "Bank BNI",
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Default BNI
+                  </button>
+                  {settings.registration_payment_bank_logo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings({
+                          ...settings,
+                          registration_payment_bank_logo: "",
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Pakai Teks Saja
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Nomor Rekening
+                </label>
+                <input
+                  type="text"
+                  value={settings.registration_payment_account_number}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_account_number: e.target.value,
+                    })
+                  }
+                  placeholder="0584903201"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-bold outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Atas Nama Rekening
+                </label>
+                <input
+                  type="text"
+                  value={settings.registration_payment_account_holder}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_account_holder: e.target.value,
+                    })
+                  }
+                  placeholder="Ahmad Muhajir"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  No. WhatsApp Penerima Bukti (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={settings.registration_payment_whatsapp}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_whatsapp: e.target.value,
+                    })
+                  }
+                  placeholder="Kosong = pakai WA Website"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Pratinjau di Halaman Pendaftar
+              </p>
+              <RegistrationPaymentInfo
+                instruction={settings.registration_payment_instruction}
+                bankName={settings.registration_payment_bank_name}
+                bankLogo={settings.registration_payment_bank_logo}
+                accountNumber={settings.registration_payment_account_number}
+                accountHolder={settings.registration_payment_account_holder}
+              />
+            </div>
           </div>
 
           <div className="flex justify-end">

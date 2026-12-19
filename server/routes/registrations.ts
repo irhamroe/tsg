@@ -323,6 +323,27 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
       "registration_closed_message",
       "Pendaftaran siswa baru saat ini belum dibuka. Silakan pantau pengumuman di website atau hubungi Admin melalui WhatsApp untuk informasi jadwal gelombang berikutnya."
     ),
+    registration_payment_instruction: getSetting(
+      "registration_payment_instruction",
+      "Silahkan melakukan pembayaran biaya pendaftaran ke :"
+    ),
+    registration_payment_bank_name: getSetting(
+      "registration_payment_bank_name",
+      "Bank BNI"
+    ),
+    registration_payment_bank_logo: getSetting(
+      "registration_payment_bank_logo",
+      "/logo-bni.png"
+    ),
+    registration_payment_account_number: getSetting(
+      "registration_payment_account_number",
+      "0584903201"
+    ),
+    registration_payment_account_holder: getSetting(
+      "registration_payment_account_holder",
+      "Ahmad Muhajir"
+    ),
+    registration_payment_whatsapp: getSetting("registration_payment_whatsapp", ""),
   };
 
   const locations = db
@@ -501,6 +522,12 @@ router.put(
       "registration_shirt_sizes",
       "registration_success_message",
       "registration_closed_message",
+      "registration_payment_instruction",
+      "registration_payment_bank_name",
+      "registration_payment_bank_logo",
+      "registration_payment_account_number",
+      "registration_payment_account_holder",
+      "registration_payment_whatsapp",
     ];
     const body = req.body as Record<string, string>;
 

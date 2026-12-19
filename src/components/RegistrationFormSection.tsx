@@ -19,6 +19,8 @@ import { compressImageFile } from "../lib/image";
 import { downloadRegistrationFormPdf } from "../lib/registrationDownload";
 import {
   RegistrationAlertDialog,
+  RegistrationPaymentInfo,
+  buildRegistrationProofWaUrl,
   type RegistrationAlertState,
 } from "./RegistrationAlertDialog";
 import type { RegistrationItem, RegistrationLocation, SwimClass } from "../types";
@@ -101,7 +103,20 @@ export function RegistrationFormSection({
   const photoSectionRef = useRef<HTMLDivElement>(null);
   const photoUploadLabelRef = useRef<HTMLLabelElement>(null);
 
-  const waAdmin = normalizeWaPhone(settings.whatsapp_number || "6281234567890");
+  const waAdmin = normalizeWaPhone(
+    settings.registration_payment_whatsapp?.trim() ||
+      settings.whatsapp_number ||
+      "6281234567890"
+  );
+  const paymentInfo = {
+    instruction:
+      settings.registration_payment_instruction ??
+      "Silahkan melakukan pembayaran biaya pendaftaran ke :",
+    bankName: settings.registration_payment_bank_name ?? "Bank BNI",
+    bankLogo: settings.registration_payment_bank_logo ?? "/logo-bni.png",
+    accountNumber: settings.registration_payment_account_number ?? "0584903201",
+    accountHolder: settings.registration_payment_account_holder ?? "Ahmad Muhajir",
+  };
   const minAgeVal = Number(settings.registration_min_age);
   const maxAgeVal = Number(settings.registration_max_age);
   const minAge =
@@ -369,6 +384,11 @@ export function RegistrationFormSection({
                   {submitted.message}
                 </p>
 
+                <RegistrationPaymentInfo
+                  {...paymentInfo}
+                  className="mx-auto mt-5 max-w-md"
+                />
+
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
@@ -390,15 +410,16 @@ export function RegistrationFormSection({
                     Cetak Formulir
                   </button>
                   <a
-                    href={`https://wa.me/${waAdmin}?text=${encodeURIComponent(
-                      `Halo Admin Tirta Sani Gemilang, saya sudah mengisi formulir pendaftaran online.\nNo. Registrasi: ${submitted.registration.reg_no}\nNama Peserta: ${submitted.registration.full_name}\nLokasi Latihan: ${submitted.registration.training_location || "-"}\nOrang Tua/Wali: ${submitted.registration.parent_name}`
-                    )}`}
+                    href={buildRegistrationProofWaUrl(
+                      waAdmin,
+                      submitted.registration
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                    Konfirmasi WhatsApp
+                    Kirim Bukti ke Admin
                   </a>
                   <button
                     type="button"
@@ -915,6 +936,8 @@ export function RegistrationFormSection({
       <RegistrationAlertDialog
         alert={alertModal}
         downloading={downloading}
+        adminWa={waAdmin}
+        paymentInfo={paymentInfo}
         onClose={handleCloseAlert}
         onDownload={handleDownloadRegistration}
         onPrint={handlePrintFromAlert}

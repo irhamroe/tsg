@@ -4,10 +4,100 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  MessageCircle,
   Printer,
   X,
 } from "lucide-react";
 import type { RegistrationItem } from "../types";
+
+export function buildRegistrationProofWaUrl(
+  waAdmin: string,
+  reg: RegistrationItem
+): string {
+  const cleanPhone = waAdmin.replace(/\D/g, "") || "6281234567890";
+  const text = [
+    "Halo Admin Tirta Sani Gemilang, saya sudah mengisi formulir pendaftaran online dan ingin mengirimkan bukti pembayaran biaya pendaftaran.",
+    "",
+    `No. Registrasi: ${reg.reg_no}`,
+    `Nama Peserta: ${reg.full_name}`,
+    `Lokasi Latihan: ${reg.training_location || "-"}`,
+    `Program Kelas: ${reg.desired_class_name || "Konsultasi Pelatih"}`,
+    `Orang Tua/Wali: ${reg.parent_name}`,
+  ].join("\n");
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+}
+
+export interface RegistrationPaymentConfig {
+  instruction?: string;
+  bankName?: string;
+  bankLogo?: string;
+  accountNumber?: string;
+  accountHolder?: string;
+}
+
+export function RegistrationPaymentInfo({
+  instruction = "Silahkan melakukan pembayaran biaya pendaftaran ke :",
+  bankName = "Bank BNI",
+  bankLogo = "/logo-bni.png",
+  accountNumber = "0584903201",
+  accountHolder = "Ahmad Muhajir",
+  className = "",
+}: RegistrationPaymentConfig & {
+  className?: string;
+}) {
+  const cleanInstruction = instruction.trim();
+  const cleanBankName = bankName.trim();
+  const cleanBankLogo = bankLogo.trim();
+  const cleanAccountNumber = accountNumber.trim();
+  const cleanAccountHolder = accountHolder.trim();
+
+  if (!cleanInstruction && !cleanAccountNumber && !cleanAccountHolder) {
+    return null;
+  }
+
+  return (
+    <div
+      className={`rounded-xl border border-amber-200 bg-amber-50/75 p-4 text-left ${className}`}
+    >
+      {cleanInstruction && (
+        <p className="text-xs font-bold text-slate-800 sm:text-sm">
+          {cleanInstruction}
+        </p>
+      )}
+      {(cleanBankLogo || cleanBankName || cleanAccountNumber) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2">
+          {cleanBankLogo ? (
+            <img
+              src={cleanBankLogo}
+              alt={cleanBankName || "Logo Bank"}
+              className="h-5 w-auto max-w-[120px] object-contain"
+            />
+          ) : cleanBankName ? (
+            <span className="text-sm font-extrabold text-[#153c78]">
+              {cleanBankName}
+            </span>
+          ) : null}
+          {cleanAccountNumber && (
+            <>
+              {(cleanBankLogo || cleanBankName) && (
+                <span className="text-sm font-extrabold text-slate-700">:</span>
+              )}
+              <span className="font-mono text-base font-extrabold tracking-wider text-[#153c78]">
+                {cleanAccountNumber}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+      {cleanAccountHolder && (
+        <p className="mt-2 text-xs text-slate-700 sm:text-sm">
+          Atas Nama :{" "}
+          <span className="font-bold text-slate-900">{cleanAccountHolder}</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 export interface RegistrationAlertState {
   variant: "success" | "warning" | "error";
@@ -21,6 +111,8 @@ export interface RegistrationAlertState {
 interface RegistrationAlertDialogProps {
   alert: RegistrationAlertState | null;
   downloading?: boolean;
+  adminWa?: string;
+  paymentInfo?: RegistrationPaymentConfig;
   onClose: () => void;
   onDownload?: (reg: RegistrationItem) => void;
   onPrint?: () => void;
@@ -29,6 +121,8 @@ interface RegistrationAlertDialogProps {
 export function RegistrationAlertDialog({
   alert,
   downloading = false,
+  adminWa = "6281234567890",
+  paymentInfo,
   onClose,
   onDownload,
   onPrint,
@@ -136,7 +230,7 @@ export function RegistrationAlertDialog({
         aria-labelledby="tsg-reg-alert-title"
         aria-describedby="tsg-reg-alert-desc"
         tabIndex={-1}
-        className="tsg-dialog-enter w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/20 outline-none"
+        className="tsg-dialog-enter max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/20 outline-none"
       >
         <div className={`h-1.5 w-full ${statusMeta.barColor}`} />
 
@@ -174,34 +268,38 @@ export function RegistrationAlertDialog({
           </p>
 
           {isSuccess && reg && (
-            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <dl className="space-y-2.5 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-2">
-                  <dt className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                    No. Registrasi
-                  </dt>
-                  <dd className="font-mono text-sm font-extrabold text-[#153c78]">
-                    {reg.reg_no}
-                  </dd>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <dt className="text-slate-600">Nama Peserta</dt>
-                  <dd className="font-bold text-slate-900">{reg.full_name}</dd>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <dt className="text-slate-600">Lokasi Latihan</dt>
-                  <dd className="font-semibold text-slate-900">
-                    {reg.training_location || "-"}
-                  </dd>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <dt className="text-slate-600">Program Kelas</dt>
-                  <dd className="font-semibold text-slate-900">
-                    {reg.desired_class_name || "Konsultasi Pelatih"}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+            <>
+              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <dl className="space-y-2.5 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-2">
+                    <dt className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                      No. Registrasi
+                    </dt>
+                    <dd className="font-mono text-sm font-extrabold text-[#153c78]">
+                      {reg.reg_no}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Nama Peserta</dt>
+                    <dd className="font-bold text-slate-900">{reg.full_name}</dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Lokasi Latihan</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {reg.training_location || "-"}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Program Kelas</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {reg.desired_class_name || "Konsultasi Pelatih"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <RegistrationPaymentInfo {...paymentInfo} className="mt-4" />
+            </>
           )}
 
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -229,13 +327,15 @@ export function RegistrationAlertDialog({
                   <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Cetak Formulir</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-900 transition-colors hover:bg-slate-100 active:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
+                <a
+                  href={buildRegistrationProofWaUrl(adminWa, reg)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-emerald-800 active:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
                 >
-                  Tutup & Lihat Bukti
-                </button>
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Kirim Bukti ke Admin</span>
+                </a>
               </>
             ) : (
               <button

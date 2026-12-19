@@ -8,7 +8,6 @@ import {
   MessageCircle,
   Plus,
   Printer,
-  RotateCcw,
   Save,
   Search,
   Trash2,
@@ -1139,26 +1138,6 @@ export function RegistrationsAdminPage({
                               className="hidden"
                             />
                           </label>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updatePaymentAccountsList(
-                                paymentAccounts.map((row, i) =>
-                                  i === idx
-                                    ? {
-                                        ...row,
-                                        bank_logo: "/logo-bni.png",
-                                        bank_name: row.bank_name || "Bank BNI",
-                                      }
-                                    : row
-                                )
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Logo BNI
-                          </button>
                           {acc.bank_logo && (
                             <button
                               type="button"

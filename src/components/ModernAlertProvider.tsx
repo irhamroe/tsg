@@ -321,11 +321,11 @@ export function AppAlertProvider({ children }: { children: ReactNode }) {
           Icon: AlertTriangle,
         }
       : {
-          barClass: "bg-blue-700",
-          badgeClass: "border-blue-200 bg-blue-50 text-blue-800",
+          barClass: "bg-[#2e5bff]",
+          badgeClass: "border-[#2e5bff]/30 bg-[#eef2ff] text-[#2e5bff]",
           badgeLabel: "Konfirmasi",
           btnClass:
-            "bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600",
+            "bg-[#2e5bff] text-[#fcfcfd] hover:bg-[#1f4ae6] focus-visible:outline-[#2e5bff]",
           Icon: Info,
         };
 
@@ -360,14 +360,14 @@ export function AppAlertProvider({ children }: { children: ReactNode }) {
             aria-modal="true"
             aria-labelledby="tsg-confirm-title"
             aria-describedby="tsg-confirm-desc"
-            className="tsg-dialog-enter w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/20"
+            className="tsg-dialog-enter w-full max-w-md overflow-hidden rounded-lg border border-[#e0e0df] bg-white shadow-xl"
           >
             <div className={`h-1.5 w-full ${confirmMeta.barClass}`} />
 
             <div className="p-6">
               <div className="flex items-start justify-between gap-3">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold ${confirmMeta.badgeClass}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${confirmMeta.badgeClass}`}
                 >
                   <ConfirmIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{confirmMeta.badgeLabel}</span>
@@ -376,7 +376,7 @@ export function AppAlertProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => settleConfirm(false)}
                   aria-label="Tutup dialog konfirmasi"
-                  className="inline-flex h-10 w-10 -mr-2 -mt-2 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600 cursor-pointer"
+                  className="inline-flex h-10 w-10 -mr-2 -mt-2 items-center justify-center rounded-full text-[#606060] transition-colors hover:bg-[#f7f6f6] hover:text-[#201f20] focus-visible:outline-2 focus-visible:outline-[#2e5bff] cursor-pointer"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -384,13 +384,13 @@ export function AppAlertProvider({ children }: { children: ReactNode }) {
 
               <h2
                 id="tsg-confirm-title"
-                className="mt-4 text-lg font-extrabold text-slate-900"
+                className="mt-4 text-lg font-medium text-[#201f20]"
               >
                 {confirmReq.title}
               </h2>
               <p
                 id="tsg-confirm-desc"
-                className="mt-2 text-sm leading-relaxed text-slate-600"
+                className="mt-2 text-sm leading-relaxed text-[#494949]"
               >
                 {confirmReq.message}
               </p>
@@ -400,14 +400,14 @@ export function AppAlertProvider({ children }: { children: ReactNode }) {
                   type="button"
                   data-confirm-cancel
                   onClick={() => settleConfirm(false)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-600 cursor-pointer"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#e0e0df] bg-[#f7f6f6] px-5 py-2 text-xs font-semibold text-[#201f20] transition-colors hover:bg-[#ececeb] focus-visible:outline-2 focus-visible:outline-[#2e5bff] cursor-pointer"
                 >
                   {confirmReq.cancelLabel || "Batal"}
                 </button>
                 <button
                   type="button"
                   onClick={() => settleConfirm(true)}
-                  className={`inline-flex min-h-11 items-center justify-center rounded-xl px-5 py-2 text-xs font-extrabold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer ${confirmMeta.btnClass}`}
+                  className={`inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer ${confirmMeta.btnClass}`}
                 >
                   {confirmReq.confirmLabel || "Ya, Lanjutkan"}
                 </button>

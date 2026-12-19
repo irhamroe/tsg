@@ -151,29 +151,29 @@ export function ParentPortalPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Profil Atlet */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 p-6 text-white shadow-sm">
+      {/* Header Profil Atlet / Banner Informasi (Preserved) */}
+      <div className="relative overflow-hidden rounded-lg bg-[#2e5bff] p-6 text-[#fcfcfd] sm:p-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -bottom-6 grid grid-cols-2 gap-3 opacity-15"
+          className="pointer-events-none absolute -right-4 -bottom-6 grid grid-cols-2 gap-3 opacity-20"
         >
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
         </div>
 
         <div className="relative flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center rounded-full bg-[#141314]/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#fcfcfd]">
               Portal Atlet & Orang Tua
             </span>
-            <span className="font-mono text-xs font-bold text-blue-100">
+            <span className="font-mono text-xs font-semibold text-[#f3f6ff]">
               NIS {student.nis}
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#141314]/30 px-3 py-1 text-xs font-medium text-[#fcfcfd]">
             <span
               aria-hidden="true"
               className="h-2 w-2 rounded-full bg-emerald-300"
@@ -188,18 +188,18 @@ export function ParentPortalPage() {
             <img
               src={student.student_photo}
               alt={`Foto ${student.name}`}
-              className="h-16 w-14 shrink-0 rounded-xl border-2 border-white/40 bg-white object-cover"
+              className="h-16 w-14 shrink-0 rounded-lg border-2 border-[#fcfcfd]/50 bg-white object-cover"
             />
           ) : (
-            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 sm:flex">
-              <Waves className="h-7 w-7 text-white" aria-hidden="true" />
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[#fcfcfd]/30 bg-[#141314]/20 sm:flex">
+              <Waves className="h-7 w-7 text-[#fcfcfd]" aria-hidden="true" />
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-extrabold tracking-tight sm:text-2xl">
+            <h1 className="truncate text-xl font-medium tracking-tight text-[#fcfcfd] sm:text-2xl">
               {student.name}
             </h1>
-            <p className="mt-0.5 text-sm text-blue-100">
+            <p className="mt-0.5 text-sm text-[#f3f6ff]">
               Tirta Sani Gemilang • Kelas {student.class_name} (
               {student.training_location || student.level_name})
             </p>
@@ -207,95 +207,79 @@ export function ParentPortalPage() {
         </div>
       </div>
 
-      {/* 4 Color-Coded KPI Cards */}
+      {/* 4 Flat KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
-          <Waves
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Kategori & Lokasi
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-              <Waves className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
+              <Waves className="h-4.5 w-4.5 text-[#2e5bff]" aria-hidden="true" />
             </div>
           </div>
-          <p className="relative mt-3 text-2xl font-extrabold">
+          <p className="mt-3 text-2xl font-medium tracking-tight text-[#201f20]">
             {student.class_name}
           </p>
-          <p className="relative mt-1 text-xs font-medium text-blue-100">
+          <p className="mt-1 text-xs text-[#494949]">
             Lokasi: {student.training_location || "Belum ditentukan"}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
-          <CalendarCheck
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Kehadiran Latihan
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
               <CalendarCheck
-                className="h-4.5 w-4.5 text-white"
+                className="h-4.5 w-4.5 text-emerald-700"
                 aria-hidden="true"
               />
             </div>
           </div>
-          <p className="relative mt-3 text-2xl font-extrabold">
+          <p className="mt-3 text-2xl font-medium tracking-tight text-[#201f20]">
             {data.attendance_stats.hadir} Hadir
           </p>
-          <p className="relative mt-1 text-xs font-medium text-emerald-100">
+          <p className="mt-1 text-xs text-[#494949]">
             Izin: {data.attendance_stats.izin} • Sakit:{" "}
             {data.attendance_stats.sakit} • Alpha: {data.attendance_stats.alpha}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
-          <CreditCard
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Status SPP
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
               <CreditCard
-                className="h-4.5 w-4.5 text-white"
+                className="h-4.5 w-4.5 text-amber-700"
                 aria-hidden="true"
               />
             </div>
           </div>
-          <p className="relative mt-3 text-2xl font-extrabold">
+          <p className="mt-3 text-2xl font-medium tracking-tight text-[#201f20]">
             {unpaidCount === 0 ? "Lunas" : `${unpaidCount} Tagihan`}
           </p>
-          <p className="relative mt-1 text-xs font-medium text-amber-100">
+          <p className="mt-1 text-xs text-[#494949]">
             {data.payments.length} total tagihan tercatat
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
-          <Award
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Lomba & Rapor
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-              <Trophy className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
+              <Trophy className="h-4.5 w-4.5 text-violet-700" aria-hidden="true" />
             </div>
           </div>
-          <p className="relative mt-3 text-2xl font-extrabold">
+          <p className="mt-3 text-2xl font-medium tracking-tight text-[#201f20]">
             {data.competitions.length} Lomba
           </p>
-          <p className="relative mt-1 text-xs font-medium text-violet-100">
+          <p className="mt-1 text-xs text-[#494949]">
             {data.reports.length} rapor evaluasi digital
           </p>
         </div>
@@ -304,7 +288,7 @@ export function ParentPortalPage() {
       {!profileComplete && tab !== "biodata" && (
         <div
           role="status"
-          className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center"
+          className="flex flex-col justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center"
         >
           <div className="flex items-start gap-3">
             <AlertTriangle
@@ -312,7 +296,7 @@ export function ParentPortalPage() {
               aria-hidden="true"
             />
             <div>
-              <p className="text-sm font-extrabold text-amber-900">
+              <p className="text-sm font-semibold text-amber-900">
                 Kelengkapan Data Atlet Belum Terisi Penuh
               </p>
               <p className="mt-0.5 text-xs text-amber-800">
@@ -325,7 +309,7 @@ export function ParentPortalPage() {
           <button
             type="button"
             onClick={() => setTab("biodata")}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-[#2e5bff] px-5 py-2 text-xs font-semibold text-[#fcfcfd] transition hover:bg-[#1f4ae6]"
           >
             Lengkapi Data Atlet
           </button>
@@ -333,17 +317,18 @@ export function ParentPortalPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+      <div className="flex flex-wrap gap-2 rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-2">
         {[
-          { id: "jadwal", label: "Jadwal Latihan", icon: Calendar },
-          { id: "kehadiran", label: "Kehadiran Atlet", icon: CalendarCheck },
-          { id: "spp", label: "Tagihan & Kuitansi", icon: CreditCard },
-          { id: "rapor", label: "Rapor Digital", icon: FileText },
-          { id: "grafik", label: "Grafik & Kejuaraan", icon: Trophy },
-          { id: "biodata", label: "Kelengkapan Data Atlet", icon: UserCog },
+          { id: "jadwal", label: "Jadwal Latihan", icon: Calendar, iconColor: "text-blue-700" },
+          { id: "kehadiran", label: "Kehadiran Atlet", icon: CalendarCheck, iconColor: "text-emerald-700" },
+          { id: "spp", label: "Tagihan & Kuitansi", icon: CreditCard, iconColor: "text-amber-700" },
+          { id: "rapor", label: "Rapor Digital", icon: FileText, iconColor: "text-indigo-700" },
+          { id: "grafik", label: "Grafik & Kejuaraan", icon: Trophy, iconColor: "text-orange-700" },
+          { id: "biodata", label: "Kelengkapan Data Atlet", icon: UserCog, iconColor: "text-violet-700" },
         ].map((t) => {
           const Icon = t.icon;
           const showBadge = t.id === "biodata" && !profileComplete;
+          const active = tab === t.id;
           return (
             <button
               key={t.id}
@@ -359,16 +344,19 @@ export function ParentPortalPage() {
                     | "biodata"
                 )
               }
-              className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                tab === t.id
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-700 hover:bg-slate-100"
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer ${
+                active
+                  ? "bg-[#2e5bff] text-[#fcfcfd]"
+                  : "border border-transparent text-[#494949] hover:border-[#e0e0df] hover:bg-white hover:text-[#201f20]"
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <Icon
+                className={`h-4 w-4 ${active ? "text-[#fcfcfd]" : t.iconColor}`}
+                aria-hidden="true"
+              />
               <span>{t.label}</span>
               {showBadge && (
-                <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-900">
+                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-[#201f20]">
                   Belum Lengkap
                 </span>
               )}
@@ -383,18 +371,18 @@ export function ParentPortalPage() {
           {data.schedules.map((sc) => (
             <div
               key={sc.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+              className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5"
             >
-              <span className="inline-block rounded-lg bg-cyan-50 px-2.5 py-1 text-xs font-extrabold text-cyan-800">
+              <span className="inline-block rounded-full border border-[#2e5bff]/25 bg-white px-3 py-0.5 text-xs font-semibold text-[#2e5bff]">
                 {sc.day_of_week}
               </span>
-              <p className="mt-2 flex items-center gap-1.5 text-base font-extrabold text-slate-900">
-                <Clock className="h-4 w-4 text-cyan-600" />
+              <p className="mt-2.5 flex items-center gap-1.5 text-base font-medium text-[#201f20]">
+                <Clock className="h-4 w-4 text-[#2e5bff]" />
                 {sc.start_time} - {sc.end_time} WIB
               </p>
-              <p className="mt-1 text-xs text-slate-600">{sc.location}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Pelatih: <strong>{sc.coach_name || "Tim Pelatih TSG"}</strong>
+              <p className="mt-1 text-xs text-[#494949]">{sc.location}</p>
+              <p className="mt-1 text-xs text-[#606060]">
+                Pelatih: <strong className="text-[#201f20]">{sc.coach_name || "Tim Pelatih TSG"}</strong>
               </p>
             </div>
           ))}
@@ -656,11 +644,11 @@ export function ParentPortalPage() {
               }
             />
 
-            <div className="flex justify-end border-t border-slate-200 pt-4">
+            <div className="flex justify-end border-t border-[#e0e0df] pt-4">
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-blue-700 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#2e5bff] px-6 py-2.5 text-sm font-semibold text-[#fcfcfd] transition hover:bg-[#1f4ae6] disabled:opacity-60"
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
                 {savingProfile

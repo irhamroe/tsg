@@ -65,6 +65,118 @@
   letter-spacing: 0.24em;
 }
 
+/* =========================================================
+   Portal UI Design System (Admin, Pelatih, Orang Tua)
+   Ground: #ffffff | Surface: #f7f6f6 | Accent: #2e5bff
+   Ink: #201f20 / #494949 / #606060 | Hairline: #e0e0df
+   ========================================================= */
+.tsg-portal {
+  --tsg-ground: #ffffff;
+  --tsg-surface: #f7f6f6;
+  --tsg-ink: #201f20;
+  --tsg-ink-secondary: #494949;
+  --tsg-ink-muted: #606060;
+  --tsg-inverse-ground: #141314;
+  --tsg-inverse-text: #fcfcfd;
+  --tsg-accent: #2e5bff;
+  --tsg-accent-hover: #1f4ae6;
+  --tsg-hairline: #e0e0df;
+
+  font-family: "Host Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--tsg-ground);
+  color: var(--tsg-ink);
+  font-size: 16px;
+}
+
+.tsg-portal h1,
+.tsg-portal h2 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* Flat surfaces & 8px soft corners */
+.tsg-portal main .rounded-2xl,
+.tsg-portal main .rounded-3xl,
+.tsg-portal main div.rounded-xl {
+  border-radius: 8px;
+}
+
+.tsg-portal main .shadow-xs,
+.tsg-portal main .shadow-sm {
+  box-shadow: none;
+}
+
+.tsg-portal main .border-slate-200,
+.tsg-portal main .border-slate-100 {
+  border-color: var(--tsg-hairline);
+}
+
+.tsg-portal main .bg-slate-50 {
+  background-color: var(--tsg-surface);
+}
+
+.tsg-portal main .text-slate-900,
+.tsg-portal main .text-slate-800 {
+  color: var(--tsg-ink);
+}
+
+.tsg-portal main .text-slate-700,
+.tsg-portal main .text-slate-600 {
+  color: var(--tsg-ink-secondary);
+}
+
+.tsg-portal main .text-slate-500 {
+  color: var(--tsg-ink-muted);
+}
+
+/* Pill primary & secondary action buttons (9999px) */
+.tsg-portal main button:not(.tsg-square-btn),
+.tsg-portal main a.inline-flex {
+  border-radius: 9999px;
+}
+
+/* Brand cobalt accent (#2e5bff) for portal primary actions & accents */
+.tsg-portal main .bg-cyan-600,
+.tsg-portal main .bg-blue-600,
+.tsg-portal main .bg-\[\#153c78\] {
+  background-color: var(--tsg-accent);
+  color: var(--tsg-inverse-text);
+}
+
+.tsg-portal main .bg-cyan-600:hover,
+.tsg-portal main .hover\:bg-cyan-700:hover,
+.tsg-portal main .bg-blue-600:hover,
+.tsg-portal main .hover\:bg-blue-700:hover,
+.tsg-portal main .bg-\[\#153c78\]:hover,
+.tsg-portal main .hover\:bg-\[\#0f2d5c\]:hover {
+  background-color: var(--tsg-accent-hover);
+  color: var(--tsg-inverse-text);
+}
+
+.tsg-portal main .text-cyan-600,
+.tsg-portal main .text-cyan-700,
+.tsg-portal main .text-cyan-800 {
+  color: var(--tsg-accent);
+}
+
+.tsg-portal main .bg-cyan-50 {
+  background-color: #eef2ff;
+}
+
+/* Clean flat 8px inputs with accessible focus ring */
+.tsg-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.tsg-portal select,
+.tsg-portal textarea {
+  border-radius: 8px;
+  border-color: var(--tsg-hairline);
+}
+
+.tsg-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.tsg-portal select:focus,
+.tsg-portal textarea:focus {
+  border-color: var(--tsg-accent);
+}
+
 @media print {
   body * {
     visibility: hidden !important;

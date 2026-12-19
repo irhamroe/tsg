@@ -50,12 +50,12 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
   if (loading || !data) {
     return (
       <div className="space-y-4">
-        <div className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <div className="h-32 animate-pulse rounded-lg border border-[#e0e0df] bg-[#f7f6f6]" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white"
+              className="h-36 animate-pulse rounded-lg border border-[#e0e0df] bg-[#f7f6f6]"
             />
           ))}
         </div>
@@ -67,30 +67,29 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
 
   return (
     <div className="space-y-6">
-      {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 p-6 text-white shadow-sm">
-        {/* Subtle decorative geometric grid watermark on right */}
+      {/* Banner Informasi / Welcome Banner (Preserved) */}
+      <div className="relative overflow-hidden rounded-lg bg-[#2e5bff] p-6 text-[#fcfcfd] sm:p-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -bottom-6 grid grid-cols-2 gap-3 opacity-15"
+          className="pointer-events-none absolute -right-4 -bottom-6 grid grid-cols-2 gap-3 opacity-20"
         >
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
-          <div className="h-16 w-16 rounded-2xl border-4 border-white/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
+          <div className="h-16 w-16 rounded-lg border-2 border-[#fcfcfd]/70" />
         </div>
 
         <div className="relative flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center rounded-full bg-[#141314]/30 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#fcfcfd]">
               {isAdmin ? "Portal Admin" : "Portal Pelatih"}
             </span>
-            <span className="text-xs font-semibold text-blue-100">
+            <span className="text-xs font-medium text-[#f3f6ff]">
               @{user.username}
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#141314]/30 px-3 py-1 text-xs font-medium text-[#fcfcfd]">
             <span
               aria-hidden="true"
               className="h-2 w-2 rounded-full bg-emerald-300"
@@ -100,14 +99,14 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
         </div>
 
         <div className="relative mt-4 flex items-center gap-4">
-          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/15 sm:flex">
-            <LayoutGrid className="h-6 w-6 text-white" aria-hidden="true" />
+          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#fcfcfd]/30 bg-[#141314]/20 sm:flex">
+            <LayoutGrid className="h-6 w-6 text-[#fcfcfd]" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+            <h1 className="text-xl font-medium tracking-tight text-[#fcfcfd] sm:text-2xl">
               Selamat Datang, {user.name}
             </h1>
-            <p className="mt-0.5 text-sm text-blue-100">
+            <p className="mt-0.5 text-sm text-[#f3f6ff]">
               Sistem Manajemen Club Renang Tirta Sani Gemilang • Pembinaan Pemula
               & Prestasi
             </p>
@@ -116,12 +115,12 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
       </div>
 
       {user.role === "coach" && (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-bold text-slate-900">
+            <p className="text-sm font-semibold text-[#201f20]">
               Status Kehadiran Anda Hari Ini
             </p>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-[#494949]">
               {data.my_coach_attendance_today
                 ? `Tercatat ${data.my_coach_attendance_today.status.toUpperCase()} pukul ${data.my_coach_attendance_today.check_in_time || "-"} • Materi: ${data.my_coach_attendance_today.session_topic || "-"}`
                 : "Anda belum melakukan absensi pelatih hari ini (batas 21.00 WIB)."}
@@ -134,7 +133,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("coach-attendance")}
-              className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+              className="min-h-10 rounded-full bg-[#2e5bff] px-5 py-2 text-xs font-semibold text-[#fcfcfd] transition hover:bg-[#1f4ae6] cursor-pointer"
             >
               {data.my_coach_attendance_today
                 ? "Perbarui Absen"
@@ -144,102 +143,86 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
         </div>
       )}
 
-      {/* 4 Color-Coded KPI Cards */}
+      {/* 4 Flat KPI Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
-          <Users
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Atlet Aktif
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-              <Users className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
+              <Users className="h-4.5 w-4.5 text-[#2e5bff]" aria-hidden="true" />
             </div>
           </div>
-          <p className="relative mt-3 text-3xl font-extrabold">
+          <p className="mt-3 text-3xl font-medium tracking-tight text-[#201f20]">
             {data.counts.active_students}
           </p>
-          <p className="relative mt-1 text-xs font-medium text-blue-100">
+          <p className="mt-1 text-xs text-[#494949]">
             Terbagi di {data.counts.active_classes} kategori kelas
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
-          <CalendarCheck
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Absensi Atlet Hari Ini
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
               <CalendarCheck
-                className="h-4.5 w-4.5 text-white"
+                className="h-4.5 w-4.5 text-emerald-700"
                 aria-hidden="true"
               />
             </div>
           </div>
-          <p className="relative mt-3 text-3xl font-extrabold">
+          <p className="mt-3 text-3xl font-medium tracking-tight text-[#201f20]">
             {data.student_attendance_today.hadir}
-            <span className="text-base font-bold text-emerald-100">
+            <span className="text-base font-normal text-[#606060]">
               {" "}
               / {data.counts.active_students}
             </span>
           </p>
-          <p className="relative mt-1 text-xs font-medium text-emerald-100">
+          <p className="mt-1 text-xs text-[#494949]">
             Izin: {data.student_attendance_today.izin} • Sakit:{" "}
             {data.student_attendance_today.sakit} • Alpha:{" "}
             {data.student_attendance_today.alpha}
           </p>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
-          <Award
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+        <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
               Kehadiran Pelatih
             </span>
-            <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-              <Award className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+            <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
+              <Award className="h-4.5 w-4.5 text-amber-700" aria-hidden="true" />
             </div>
           </div>
-          <p className="relative mt-3 text-3xl font-extrabold">
+          <p className="mt-3 text-3xl font-medium tracking-tight text-[#201f20]">
             {data.coach_attendance_today.hadir}
-            <span className="text-base font-bold text-amber-100">
+            <span className="text-base font-normal text-[#606060]">
               {" "}
               / {data.counts.active_coaches}
             </span>
           </p>
-          <p className="relative mt-1 text-xs font-medium text-amber-100">
+          <p className="mt-1 text-xs text-[#494949]">
             Pelatih hadir hari ini
           </p>
         </div>
 
         {data.spp_summary ? (
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
-            <Wallet
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+          <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
                 SPP Terkumpul
               </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-                <Wallet className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+              <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
+                <Wallet className="h-4.5 w-4.5 text-violet-700" aria-hidden="true" />
               </div>
             </div>
-            <p className="relative mt-3 text-2xl font-extrabold">
+            <p className="mt-3 text-2xl font-medium tracking-tight text-[#201f20]">
               {formatRupiah(data.spp_summary.total_collected)}
             </p>
-            <p className="relative mt-1 text-xs font-medium text-violet-100">
+            <p className="mt-1 text-xs text-[#494949]">
               {data.spp_summary.lunas_count} lunas •{" "}
               {data.spp_summary.belum_lunas_count +
                 data.spp_summary.sebagian_count}{" "}
@@ -247,42 +230,38 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             </p>
           </div>
         ) : (
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
-            <TrendingUp
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+          <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
                 Kategori Kelas
               </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+              <div className="rounded-lg border border-[#e0e0df] bg-white p-2">
                 <TrendingUp
-                  className="h-4.5 w-4.5 text-white"
+                  className="h-4.5 w-4.5 text-violet-700"
                   aria-hidden="true"
                 />
               </div>
             </div>
-            <p className="relative mt-3 text-3xl font-extrabold">
+            <p className="mt-3 text-3xl font-medium tracking-tight text-[#201f20]">
               {data.counts.active_classes}
             </p>
-            <p className="relative mt-1 text-xs font-medium text-violet-100">
+            <p className="mt-1 text-xs text-[#494949]">
               Program latihan aktif
             </p>
           </div>
         )}
       </div>
 
-      {/* Main White Operational Card (matching reference screenshot structure) */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center">
+      {/* Main Flat Operational Card */}
+      <div className="rounded-lg border border-[#e0e0df] bg-white p-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#e0e0df] pb-5 sm:flex-row sm:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <Waves className="h-5 w-5 text-blue-700" aria-hidden="true" />
-              <h2 className="text-lg font-extrabold text-slate-900">
+              <Waves className="h-5 w-5 text-[#2e5bff]" aria-hidden="true" />
+              <h2 className="text-lg font-medium text-[#201f20]">
                 Program Kelas & Operasional Latihan
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                 <span
                   aria-hidden="true"
                   className="h-1.5 w-1.5 rounded-full bg-emerald-600"
@@ -290,7 +269,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
                 Aktif
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-[#606060]">
               Ringkasan kategori kelas renang beserta jumlah atlet aktif pada
               periode berjalan.
             </p>
@@ -300,7 +279,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("student-attendance")}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700 cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#2e5bff] px-5 py-2 text-xs font-semibold text-[#fcfcfd] transition hover:bg-[#1f4ae6] cursor-pointer"
             >
               <CalendarCheck className="h-4 w-4" aria-hidden="true" />
               Absensi Atlet
@@ -308,7 +287,7 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate("coach-attendance")}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#141314] px-5 py-2 text-xs font-semibold text-[#fcfcfd] transition hover:bg-[#2b2a2b] cursor-pointer"
             >
               <UserCheck className="h-4 w-4" aria-hidden="true" />
               Absensi Pelatih
@@ -320,40 +299,40 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
           {data.classes_breakdown.map((cls) => (
             <div
               key={cls.id}
-              className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 transition hover:border-blue-300"
+              className="flex flex-col justify-between gap-4 rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-5 transition hover:border-[#2e5bff]/45"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-extrabold text-slate-900">
+                    <h3 className="text-base font-medium text-[#201f20]">
                       Kelas {cls.name}
                     </h3>
                     {isAdmin && (
-                      <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-800">
+                      <span className="rounded-full border border-[#e0e0df] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#2e5bff]">
                         {formatRupiah(cls.monthly_fee)}/bln
                       </span>
                     )}
                   </div>
-                  <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                     Aktif
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-slate-600">
+                <p className="mt-1.5 text-xs text-[#494949]">
                   {cls.schedule_info || "Jadwal latihan reguler"}
                 </p>
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                <p className="text-xs font-medium text-slate-600">
+              <div className="flex items-center justify-between border-t border-[#e0e0df] pt-3">
+                <p className="text-xs font-medium text-[#606060]">
                   Atlet Terdaftar:{" "}
-                  <strong className="text-slate-900">
+                  <strong className="text-[#201f20]">
                     {cls.student_count} Atlet
                   </strong>
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate("students")}
-                  className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 cursor-pointer"
+                  className="inline-flex items-center rounded-full border border-[#e0e0df] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#201f20] transition hover:border-[#2e5bff]/40 hover:text-[#2e5bff] cursor-pointer"
                 >
                   Lihat Atlet
                 </button>
@@ -365,48 +344,48 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
 
       {/* Secondary Section: Recent SPP Payments (Admin) or Quick Guide (Coach) */}
       {isAdmin && data.spp_summary ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-lg border border-[#e0e0df] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CreditCard
-                className="h-5 w-5 text-blue-700"
+                className="h-5 w-5 text-[#2e5bff]"
                 aria-hidden="true"
               />
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2 className="text-base font-medium text-[#201f20]">
                 Pembayaran SPP Terbaru
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("spp")}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+              className="rounded-full border border-[#e0e0df] bg-[#f7f6f6] px-4 py-1.5 text-xs font-semibold text-[#201f20] transition hover:border-[#2e5bff]/40 hover:text-[#2e5bff] cursor-pointer"
             >
               Kelola Pembayaran SPP
             </button>
           </div>
 
           {data.recent_payments.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-slate-500">
+            <p className="mt-6 text-center text-sm text-[#606060]">
               Belum ada transaksi pembayaran SPP.
             </p>
           ) : (
-            <div className="mt-4 divide-y divide-slate-100">
+            <div className="mt-4 divide-y divide-[#e0e0df]">
               {data.recent_payments.map((p) => (
                 <div
                   key={p.id}
                   className="flex items-center justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-bold text-slate-900">
+                    <p className="truncate font-semibold text-[#201f20]">
                       {p.student_name}
                     </p>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-[#606060]">
                       {p.class_name} • {formatMonthIndo(p.billing_month)} •{" "}
                       <span className="uppercase">{p.payment_method}</span>
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-sm font-extrabold text-emerald-700">
+                    <p className="text-sm font-semibold text-emerald-700">
                       {formatRupiah(p.paid_amount)}
                     </p>
                     <div className="mt-0.5">
@@ -419,34 +398,34 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
           )}
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-extrabold text-slate-900">
+        <div className="rounded-lg border border-[#e0e0df] bg-white p-6">
+          <h2 className="text-base font-medium text-[#201f20]">
             Panduan Cepat Pelatih
           </h2>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-blue-700">
+            <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#2e5bff]">
                 1. Absensi Pelatih
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#494949]">
                 Check-in kehadiran beserta foto dokumentasi wajib sebelum pukul
                 21.00 WIB pada hari yang sama.
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-700">
+            <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
                 2. Absensi Atlet
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#494949]">
                 Tandai kehadiran atlet saat pemanasan berdasarkan kategori kelas
                 Pemula atau Prestasi.
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-violet-700">
+            <div className="rounded-lg border border-[#e0e0df] bg-[#f7f6f6] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">
                 3. Rapor & Kejuaraan
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#494949]">
                 Input hasil evaluasi kenaikan level & catatan waktu lomba agar
                 langsung terlihat di Portal Atlet & Orang Tua.
               </p>

@@ -40,37 +40,37 @@ export function LoginPage({
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-cyan-950 to-blue-950 px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/95 p-7 shadow-2xl backdrop-blur-md sm:p-9">
+    <div className="tsg-portal relative flex min-h-screen items-center justify-center bg-[#f7f6f6] px-4 py-10">
+      <div className="w-full max-w-md rounded-lg border border-[#e0e0df] bg-white p-7 sm:p-9">
         <button
           type="button"
           onClick={onBackToWebsite}
-          className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 hover:text-cyan-800 cursor-pointer"
+          className="mb-6 inline-flex items-center gap-1.5 rounded-full border border-[#e0e0df] bg-[#f7f6f6] px-3.5 py-1.5 text-xs font-medium text-[#494949] transition hover:bg-[#ececeb] hover:text-[#201f20] cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Kembali ke Website Company Profile
+          Kembali ke Website
         </button>
 
         <div className="text-center">
           <div className="flex justify-center">
-            <BrandLogo size="xl" className="shadow-md border border-slate-100" />
+            <BrandLogo size="xl" className="border border-[#e0e0df]" />
           </div>
-          <h1 className="font-brand mt-4 text-xl font-extrabold uppercase text-[#153c78]">
+          <h1 className="font-brand mt-4 text-xl font-extrabold uppercase text-[#201f20]">
             TIRTA SANI GEMILANG
           </h1>
-          <p className="font-brand-sub mt-0.5 text-[10px] font-bold uppercase text-slate-500">
+          <p className="font-brand-sub mt-0.5 text-[10px] font-bold uppercase text-[#606060]">
             SWIMMING CLUB
           </p>
           <span
-            className={`mt-3 inline-block rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
+            className={`mt-3 inline-block rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${
               isAdminPortal
-                ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
-                : "bg-sky-50 text-sky-800 border border-sky-200"
+                ? "border-[#2e5bff]/30 bg-[#eef2ff] text-[#2e5bff]"
+                : "border-[#e0e0df] bg-[#f7f6f6] text-[#201f20]"
             }`}
           >
             {isAdminPortal ? "Portal Admin" : "Portal Atlet & Pelatih"}
           </span>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2.5 text-sm text-[#494949]">
             {isAdminPortal
               ? "Masuk khusus Admin Club Renang Tirta Sani Gemilang"
               : "Masuk sebagai Atlet / Orang Tua atau Pelatih"}
@@ -81,11 +81,11 @@ export function LoginPage({
           {error && <InlineAlert variant="error" message={error} />}
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#606060]">
               Username
             </label>
             <div className="relative">
-              <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+              <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#606060]" />
               <input
                 type="text"
                 value={username}
@@ -93,24 +93,24 @@ export function LoginPage({
                 placeholder="Masukkan username"
                 required
                 autoFocus
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-500/20"
+                className="w-full rounded-lg border border-[#e0e0df] bg-[#f7f6f6] py-2.5 pl-10 pr-4 text-sm text-[#201f20] outline-none focus:border-[#2e5bff] focus:bg-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#606060]">
               Password
             </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#606060]" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan password"
                 required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-500/20"
+                className="w-full rounded-lg border border-[#e0e0df] bg-[#f7f6f6] py-2.5 pl-10 pr-4 text-sm text-[#201f20] outline-none focus:border-[#2e5bff] focus:bg-white"
               />
             </div>
           </div>
@@ -118,7 +118,7 @@ export function LoginPage({
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-[#153c78] to-[#0097b2] py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-600/25 hover:opacity-95 disabled:opacity-60 cursor-pointer"
+            className="min-h-11 w-full rounded-full bg-[#2e5bff] py-2.5 text-sm font-semibold text-[#fcfcfd] transition hover:bg-[#1f4ae6] disabled:opacity-60 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2e5bff]"
           >
             {loading
               ? "Memproses..."
@@ -128,7 +128,7 @@ export function LoginPage({
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-xs text-[#606060]">
           {isAdminPortal
             ? "Gunakan akun Administrator Tirta Sani Gemilang yang terdaftar."
             : "Hubungi Admin Tirta Sani Gemilang apabila lupa username atau password akun Anda."}

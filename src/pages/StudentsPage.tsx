@@ -386,7 +386,7 @@ export function StudentsPage({ user }: { user: User }) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nama atlet, NIS, atau wali..."
+              placeholder="Nama atlet, NIA, atau wali..."
               className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
             />
           </div>
@@ -398,7 +398,7 @@ export function StudentsPage({ user }: { user: User }) {
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">Atlet & NIS</th>
+              <th className="px-4 py-3">Atlet & NIA</th>
               <th className="px-4 py-3">Kategori & Tempat Latihan</th>
               <th className="px-4 py-3">Akun & Wali</th>
               <th className="px-4 py-3 text-center">Keanggotaan</th>
@@ -581,7 +581,7 @@ export function StudentsPage({ user }: { user: User }) {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-600">
-                      NIS (Otomatis jika kosong)
+                      NIA / Nomor Induk Atlet (Otomatis jika kosong)
                     </label>
                     <input
                       type="text"

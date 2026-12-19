@@ -318,7 +318,6 @@ export interface RegistrationSettings {
   announcement_banner_closed: string;
   registration_title: string;
   registration_subtitle: string;
-  registration_fee_info: string;
   registration_shirt_sizes: string;
   registration_success_message: string;
   registration_closed_message: string;

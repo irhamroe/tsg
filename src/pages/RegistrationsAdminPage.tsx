@@ -68,7 +68,6 @@ export function RegistrationsAdminPage({
     announcement_banner_closed: "",
     registration_title: "Formulir Pendaftaran",
     registration_subtitle: "",
-    registration_fee_info: "",
     registration_shirt_sizes: "",
     registration_success_message: "",
     registration_closed_message: "",
@@ -342,7 +341,7 @@ export function RegistrationsAdminPage({
       setApproveItem(null);
       setToast({
         type: "ok",
-        text: `${approveItem.full_name} resmi diterima dan masuk ke Data Siswa dengan NIS ${res.nis}!`,
+        text: `${approveItem.full_name} resmi diterima dan masuk ke Data Atlet dengan NIA ${res.nis}!`,
       });
       await loadAll();
     } catch (err) {
@@ -838,39 +837,21 @@ export function RegistrationsAdminPage({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
-                Judul Formulir
-              </label>
-              <input
-                type="text"
-                value={settings.registration_title}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    registration_title: e.target.value,
-                  })
-                }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
-                Info Biaya Pendaftaran / Kaos
-              </label>
-              <input
-                type="text"
-                value={settings.registration_fee_info}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    registration_fee_info: e.target.value,
-                  })
-                }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-600">
+              Judul Formulir
+            </label>
+            <input
+              type="text"
+              value={settings.registration_title}
+              onChange={(e) =>
+                setSettings({
+                  ...settings,
+                  registration_title: e.target.value,
+                })
+              }
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500"
+            />
           </div>
 
           <div>
@@ -1571,7 +1552,8 @@ export function RegistrationsAdminPage({
             </div>
             <p className="mt-1 text-xs text-slate-500">
               Data <strong>{approveItem.full_name}</strong> akan langsung
-              dimasukkan ke Data Siswa lengkap dengan NIS otomatis.
+              dimasukkan ke Data Atlet lengkap dengan NIA sesuai nomor
+              pendaftaran ({approveItem.reg_no}).
             </p>
             <form onSubmit={handleApprove} className="mt-4 space-y-3.5">
               <div>
@@ -1615,7 +1597,7 @@ export function RegistrationsAdminPage({
                   disabled={approving}
                   className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 cursor-pointer"
                 >
-                  {approving ? "Memproses..." : "Terima & Buat NIS"}
+                  {approving ? "Memproses..." : "Terima & Buat NIA"}
                 </button>
               </div>
             </form>

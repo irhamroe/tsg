@@ -393,7 +393,7 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(submit.data.registration.has_swimming_course, "Sudah pernah");
     assert.equal(submit.data.registration.training_location, tlogomas.name);
     assert.ok(submit.data.registration.student_photo.startsWith("data:image/"));
-    assert.ok(submit.data.registration.reg_no.startsWith("REG-"));
+    assert.match(submit.data.registration.reg_no, /^REG-\d{6}-\d{4}$/);
     const regId = submit.data.registration.id;
 
     // Second registration for same full location should be rejected
@@ -420,7 +420,7 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       adminToken
     );
     assert.equal(approve.status, 200);
-    assert.ok(approve.data.nis.startsWith("TSG-"));
+    assert.equal(approve.data.nis, submit.data.registration.reg_no);
 
     // Admin closes registration & updates announcement -> public site reflects it & submit returns 403
     const closeSet = await request(

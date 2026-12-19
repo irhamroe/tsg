@@ -537,7 +537,7 @@ export function ReportsPage({ user }: { user: User }) {
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500">NIS / Kelas</p>
+                  <p className="text-xs text-slate-500">NIA / Kelas</p>
                   <p className="font-semibold text-slate-900">
                     {viewReport.nis} • {viewReport.class_name}
                   </p>

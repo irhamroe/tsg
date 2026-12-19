@@ -309,7 +309,7 @@ export function SppPaymentPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nama, NIS, INV..."
+              placeholder="Nama, NIA, INV..."
               className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500"
             />
           </div>

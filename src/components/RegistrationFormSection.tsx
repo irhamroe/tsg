@@ -389,11 +389,6 @@ export function RegistrationFormSection({
               {settings.registration_subtitle}
             </p>
           )}
-          {settings.registration_fee_info && (
-            <p className="mt-3 inline-block rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-bold text-[#153c78]">
-              {settings.registration_fee_info}
-            </p>
-          )}
         </div>
 
         <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg shadow-sky-900/5 sm:p-10">

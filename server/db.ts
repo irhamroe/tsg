@@ -582,8 +582,6 @@ function seedExtendedModules(db: DatabaseSync): void {
     registration_title: "Formulir Pendaftaran",
     registration_subtitle:
       "Lengkapi data peserta dan orang tua/wali di bawah ini untuk bergabung dengan Club Renang Tirta Sani Gemilang.",
-    registration_fee_info:
-      "Biaya pendaftaran siswa baru Rp 150.000 (sudah termasuk kaos latihan resmi club).",
     registration_shirt_sizes:
       "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa",
     registration_success_message:

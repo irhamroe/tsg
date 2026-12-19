@@ -169,7 +169,7 @@ export function ParentPortalPage() {
               Portal Atlet & Orang Tua
             </span>
             <span className="font-mono text-xs font-bold text-blue-100">
-              NIS {student.nis}
+              NIA {student.nis}
             </span>
           </div>
 
@@ -627,7 +627,7 @@ export function ParentPortalPage() {
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-bold text-slate-700">
-                NIS: {student.nis}
+                NIA: {student.nis}
               </span>
               <span className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-bold text-sky-800">
                 Kelas: {student.class_name}

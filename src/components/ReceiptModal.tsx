@@ -73,7 +73,7 @@ export function ReceiptModal({ payment, onClose }: ReceiptModalProps) {
               <p className="font-semibold text-slate-900">{payment.student_name}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">NIS / ID Siswa</p>
+              <p className="text-xs text-slate-500">NIA (Nomor Induk Atlet)</p>
               <p className="font-semibold text-slate-900">{payment.nis}</p>
             </div>
             <div>

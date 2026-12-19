@@ -14,21 +14,21 @@ function getSetting(key: string, fallback = ""): string {
 
 function generateNextRegNo(): string {
   const db = getDb();
-  const now = new Date();
-  const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const prefix = `REG-${ym}-`;
-  const last = db
-    .prepare(
-      "SELECT reg_no FROM registrations WHERE reg_no LIKE ? ORDER BY id DESC LIMIT 1"
-    )
-    .get(`${prefix}%`) as { reg_no: string } | undefined;
+  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const yy = String(wib.getUTCFullYear()).slice(-2);
+  const mm = String(wib.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(wib.getUTCDate()).padStart(2, "0");
+  const prefix = `REG-${yy}${mm}${dd}-`;
+  const rows = db
+    .prepare("SELECT reg_no FROM registrations WHERE reg_no LIKE ?")
+    .all(`${prefix}%`) as Array<{ reg_no: string }>;
 
-  let seq = 1;
-  if (last?.reg_no) {
-    const tail = Number(last.reg_no.slice(prefix.length));
-    if (Number.isFinite(tail)) seq = tail + 1;
+  let maxSeq = 0;
+  for (const row of rows) {
+    const tail = Number(row.reg_no.slice(prefix.length));
+    if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
   }
-  return `${prefix}${String(seq).padStart(4, "0")}`;
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
 function generateNextNis(): string {
@@ -313,7 +313,6 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
     ),
     registration_title: getSetting("registration_title", "Formulir Pendaftaran"),
     registration_subtitle: getSetting("registration_subtitle", ""),
-    registration_fee_info: getSetting("registration_fee_info", ""),
     registration_shirt_sizes: getSetting(
       "registration_shirt_sizes",
       "XS Anak,S Anak,M Anak,L Anak,XL Anak,S Dewasa,M Dewasa,L Dewasa,XL Dewasa"
@@ -543,7 +542,6 @@ router.put(
       "announcement_banner_closed",
       "registration_title",
       "registration_subtitle",
-      "registration_fee_info",
       "registration_shirt_sizes",
       "registration_success_message",
       "registration_closed_message",
@@ -736,7 +734,10 @@ router.post(
       return;
     }
 
-    const nis = generateNextNis();
+    const existingWithRegNo = db
+      .prepare("SELECT id FROM students WHERE nis = ?")
+      .get(reg.reg_no) as { id: number } | undefined;
+    const nis = existingWithRegNo ? generateNextNis() : reg.reg_no;
     const noteParts = [
       reg.nickname ? `Panggilan: ${reg.nickname}` : "",
       reg.birth_place ? `Tempat Lahir: ${reg.birth_place}` : "",
@@ -783,7 +784,7 @@ router.post(
         `UPDATE registrations
          SET status = 'diterima', converted_student_id = ?, admin_notes = ?
          WHERE id = ?`
-      ).run(studentId, (admin_notes || `Diterima dengan NIS ${nis}`).trim(), id);
+      ).run(studentId, (admin_notes || `Diterima dengan NIA ${nis}`).trim(), id);
 
       db.exec("COMMIT");
       res.json({ ok: true, student_id: studentId, nis });

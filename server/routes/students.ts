@@ -249,7 +249,7 @@ router.post("/", requireRole("admin"), (req, res) => {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("UNIQUE")) {
       res.status(409).json({
-        error: "NIS atau username akun orang tua sudah digunakan.",
+        error: "NIA atau username akun orang tua sudah digunakan.",
       });
       return;
     }
@@ -421,7 +421,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("UNIQUE")) {
       res.status(409).json({
-        error: "NIS atau username akun orang tua sudah digunakan.",
+        error: "NIA atau username akun orang tua sudah digunakan.",
       });
       return;
     }

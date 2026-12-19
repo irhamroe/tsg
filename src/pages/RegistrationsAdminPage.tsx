@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
-  ClipboardList,
   Eye,
-  Globe,
   MapPin,
   MessageCircle,
   Plus,
   Printer,
   Save,
   Search,
-  Settings,
   Trash2,
   UserPlus,
   X,
@@ -36,12 +33,8 @@ interface Summary {
 
 export function RegistrationsAdminPage({
   section,
-  onChangeSection,
-  onPreviewWebsite,
 }: {
   section: "list" | "settings";
-  onChangeSection: (next: "list" | "settings") => void;
-  onPreviewWebsite: () => void;
 }) {
   const tab = section;
   const [items, setItems] = useState<RegistrationItem[]>([]);
@@ -290,54 +283,15 @@ export function RegistrationsAdminPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">
-            {tab === "settings" ? "Kelola Pendaftaran" : "Pendaftar"}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {tab === "settings"
-              ? "Atur status buka/tutup pendaftaran, batas usia, kuota lokasi latihan, pengumuman, dan konten formulir."
-              : "Lihat formulir calon atlet dari website publik, cetak atau unduh berkas, dan terima menjadi atlet aktif."}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onPreviewWebsite}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-200 bg-cyan-50 px-3.5 py-2 text-xs font-bold text-cyan-800 hover:bg-cyan-100 cursor-pointer"
-          >
-            <Globe className="h-4 w-4" />
-            Lihat Form Publik
-          </button>
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => onChangeSection("settings")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                tab === "settings"
-                  ? "bg-cyan-600 text-white"
-                  : "text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <Settings className="h-3.5 w-3.5" />
-              Kelola Pendaftaran
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeSection("list")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                tab === "list"
-                  ? "bg-cyan-600 text-white"
-                  : "text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <ClipboardList className="h-3.5 w-3.5" />
-              Pendaftar
-            </button>
-          </div>
-        </div>
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-900">
+          {tab === "settings" ? "Kelola Pendaftaran" : "Pendaftar"}
+        </h1>
+        <p className="text-sm text-slate-500">
+          {tab === "settings"
+            ? "Atur status buka/tutup pendaftaran, batas usia, kuota lokasi latihan, pengumuman, dan konten formulir."
+            : "Lihat formulir calon atlet dari website publik, cetak atau unduh berkas, dan terima menjadi atlet aktif."}
+        </p>
       </div>
 
       {toast && (
@@ -395,14 +349,6 @@ export function RegistrationsAdminPage({
             </strong>
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onChangeSection("settings")}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer"
-        >
-          <Settings className="h-3.5 w-3.5" />
-          Atur Buka/Tutup & Pengumuman
-        </button>
       </div>
 
       {tab === "list" ? (

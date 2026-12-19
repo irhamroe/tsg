@@ -193,14 +193,6 @@ export function App() {
           section={
             safePage === "registrations-settings" ? "settings" : "list"
           }
-          onChangeSection={(sec) =>
-            setPage(
-              sec === "settings"
-                ? "registrations-settings"
-                : "registrations-list"
-            )
-          }
-          onPreviewWebsite={() => navigateView("website", "/")}
         />
       )}
       {safePage === "schedules" && <SchedulesPage user={user} />}

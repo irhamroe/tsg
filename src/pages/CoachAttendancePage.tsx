@@ -10,6 +10,7 @@ import type {
   SwimClass,
   User,
 } from "../types";
+import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
 import { AttendanceBadge } from "../components/StatusBadge";
 
 interface CoachDraft {
@@ -23,6 +24,7 @@ interface CoachDraft {
 }
 
 export function CoachAttendancePage({ user }: { user: User }) {
+  const { setToast } = useAppAlert();
   const [tab, setTab] = useState<"harian" | "rekap">("harian");
   const [date, setDate] = useState(todayYmd());
   const [month, setMonth] = useState(currentYm());
@@ -33,9 +35,6 @@ export function CoachAttendancePage({ user }: { user: User }) {
   const [serverWibTime, setServerWibTime] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | "all" | null>(null);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   useEffect(() => {
     apiFetch<{ classes: SwimClass[] }>("/api/classes")
@@ -219,24 +218,13 @@ export function CoachAttendancePage({ user }: { user: User }) {
       </div>
 
       {user.role === "coach" && tab === "harian" && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
-          Info Pelatih: Pengisian absensi tersedia setiap hari (termasuk
-          Sabtu–Minggu) dan dibatasi hingga pukul <strong>21.00 WIB</strong> pada
-          hari yang sama. Foto dokumentasi latihan wajib diunggah saat Hadir.{" "}
-          {serverWibTime ? `(Waktu server: ${serverWibTime} WIB)` : ""}
-        </div>
-      )}
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
+        <InlineAlert
+          variant="warning"
+          title="Ketentuan Absensi Pelatih"
+          message={`Pengisian absensi tersedia setiap hari (termasuk Sabtu-Minggu) dan dibatasi hingga pukul 21.00 WIB pada hari yang sama. Foto dokumentasi latihan wajib diunggah saat Hadir.${
+            serverWibTime ? ` (Waktu server: ${serverWibTime} WIB)` : ""
           }`}
-        >
-          {toast.text}
-        </div>
+        />
       )}
 
       {/* Filter Bar */}

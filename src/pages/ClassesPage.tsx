@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatRupiah } from "../lib/format";
 import type { SwimClass } from "../types";
 
 export function ClassesPage() {
+  const { setToast, confirmDialog } = useAppAlert();
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SwimClass | null>(null);
@@ -104,7 +103,13 @@ export function ClassesPage() {
   }
 
   async function handleDelete(c: SwimClass) {
-    if (!window.confirm(`Hapus kategori kelas ${c.name}?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Kategori Kelas",
+      message: `Hapus kategori kelas ${c.name}? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/classes/${c.id}`, { method: "DELETE" });
       setToast({ type: "ok", text: `Kelas ${c.name} dihapus.` });
@@ -138,18 +143,6 @@ export function ClassesPage() {
           Tambah Kelas
         </button>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {loading ? (

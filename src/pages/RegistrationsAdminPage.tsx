@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, normalizeWaPhone } from "../lib/format";
 import type {
@@ -36,6 +37,7 @@ export function RegistrationsAdminPage({
 }: {
   section: "list" | "settings";
 }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const tab = section;
   const [items, setItems] = useState<RegistrationItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -67,9 +69,6 @@ export function RegistrationsAdminPage({
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Detail / Print Modal
   const [detailItem, setDetailItem] = useState<RegistrationItem | null>(null);
@@ -204,7 +203,13 @@ export function RegistrationsAdminPage({
   }
 
   async function deleteLocation(loc: RegistrationLocation) {
-    if (!window.confirm(`Hapus lokasi latihan "${loc.name}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Lokasi Latihan",
+      message: `Hapus lokasi latihan "${loc.name}"?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/registrations/locations/${loc.id}`, {
       method: "DELETE",
     });
@@ -268,7 +273,13 @@ export function RegistrationsAdminPage({
   }
 
   async function handleDelete(item: RegistrationItem) {
-    if (!window.confirm(`Hapus data pendaftaran ${item.full_name}?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Data Pendaftar",
+      message: `Hapus data pendaftaran ${item.full_name}? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/registrations/${item.id}`, { method: "DELETE" });
     setToast({ type: "ok", text: "Data pendaftaran dihapus." });
     await loadAll();
@@ -293,18 +304,6 @@ export function RegistrationsAdminPage({
             : "Lihat formulir calon atlet dari website publik, cetak atau unduh berkas, dan terima menjadi atlet aktif."}
         </p>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Status Banner Cepat Pendaftaran */}
       <div

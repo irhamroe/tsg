@@ -9,6 +9,7 @@ import {
   UserX,
   X,
 } from "lucide-react";
+import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import type { Coach, Student, User, UserAccountItem, UserRole } from "../types";
 
@@ -25,6 +26,7 @@ const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
 };
 
 export function UsersAdminPage({ currentUser }: { currentUser: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [users, setUsers] = useState<UserAccountItem[]>([]);
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -32,9 +34,6 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -178,7 +177,13 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
   }
 
   async function handleDelete(item: UserAccountItem) {
-    if (!window.confirm(`Hapus akun pengguna "${item.name}" (@${item.username})?`)) {
+    const confirmed = await confirmDialog({
+      title: "Hapus Akun Pengguna",
+      message: `Hapus akun pengguna "${item.name}" (@${item.username})?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) {
       return;
     }
     setToast(null);
@@ -231,27 +236,7 @@ export function UsersAdminPage({ currentUser }: { currentUser: User }) {
         </button>
       </div>
 
-      {toast && (
-        <div
-          role="status"
-          className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
-        >
-          {error}
-        </div>
-      )}
+      {error && <InlineAlert variant="error" message={error} />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4">

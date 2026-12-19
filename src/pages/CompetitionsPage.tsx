@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2, Trophy, X } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, formatSwimTime, todayYmd } from "../lib/format";
 import type { CompetitionRecord, Student, User } from "../types";
@@ -15,6 +16,7 @@ const STROKES = [
 const DISTANCES = [25, 50, 100, 200, 400];
 
 export function CompetitionsPage({ user }: { user: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [records, setRecords] = useState<CompetitionRecord[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentFilter, setStudentFilter] = useState("all");
@@ -22,9 +24,6 @@ export function CompetitionsPage({ user }: { user: User }) {
   const [distFilter, setDistFilter] = useState("50");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Form
   const [studentId, setStudentId] = useState<number>(0);
@@ -115,7 +114,13 @@ export function CompetitionsPage({ user }: { user: User }) {
   }
 
   async function handleDelete(id: number) {
-    if (!window.confirm("Hapus catatan kejuaraan ini?")) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Catatan Kejuaraan",
+      message: "Hapus catatan kejuaraan ini? Tindakan ini tidak dapat dibatalkan.",
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/competitions/${id}`, { method: "DELETE" });
     setToast({ type: "ok", text: "Catatan kejuaraan dihapus." });
     await loadAll();
@@ -155,18 +160,6 @@ export function CompetitionsPage({ user }: { user: User }) {
           </button>
         )}
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Filter Grafik */}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3">

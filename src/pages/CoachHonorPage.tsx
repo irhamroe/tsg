@@ -7,19 +7,18 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { currentYm, formatMonthIndo, formatRupiah } from "../lib/format";
 import type { CoachHonorariumRow } from "../types";
 
 export function CoachHonorPage() {
+  const { setToast } = useAppAlert();
   const [month, setMonth] = useState(currentYm());
   const [items, setItems] = useState<CoachHonorariumRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Edit Modal
   const [editing, setEditing] = useState<CoachHonorariumRow | null>(null);
@@ -224,27 +223,7 @@ export function CoachHonorPage() {
         </div>
       </div>
 
-      {toast && (
-        <div
-          role="status"
-          className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
-
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800"
-        >
-          {error}
-        </div>
-      )}
+      {error && <InlineAlert variant="error" message={error} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4">

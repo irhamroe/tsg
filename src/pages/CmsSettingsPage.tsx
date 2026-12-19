@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Globe, ImagePlus, Save, Trash2 } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { compressImageFile } from "../lib/image";
 import type { GalleryItem } from "../types";
@@ -9,13 +10,11 @@ export function CmsSettingsPage({
 }: {
   onPreviewWebsite: () => void;
 }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Add Gallery state
   const [galTitle, setGalTitle] = useState("");
@@ -111,7 +110,13 @@ export function CmsSettingsPage({
   }
 
   async function deleteGalleryItem(id: number) {
-    if (!window.confirm("Hapus foto ini dari galeri website?")) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Foto Galeri",
+      message: "Hapus foto ini dari galeri website?",
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/cms/gallery/${id}`, { method: "DELETE" });
     setToast({ type: "ok", text: "Foto galeri dihapus." });
     await loadCms();
@@ -146,18 +151,6 @@ export function CmsSettingsPage({
           Lihat Website Publik
         </button>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Form Konten Utama */}
       <form

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import type { Coach, SwimClass } from "../types";
 
 export function CoachesPage() {
+  const { setToast, confirmDialog } = useAppAlert();
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Coach | null>(null);
@@ -108,11 +107,13 @@ export function CoachesPage() {
   }
 
   async function handleDelete(c: Coach) {
-    if (
-      !window.confirm(
-        `Hapus pelatih ${c.name} (${c.code}) beserta akun loginnya?`
-      )
-    ) {
+    const confirmed = await confirmDialog({
+      title: "Hapus Data Pelatih",
+      message: `Hapus pelatih ${c.name} (${c.code}) beserta akun loginnya?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -147,18 +148,6 @@ export function CoachesPage() {
           Tambah Pelatih
         </button>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {loading ? (

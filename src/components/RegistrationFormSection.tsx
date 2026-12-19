@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { InlineAlert } from "./ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, formatRupiah, normalizeWaPhone } from "../lib/format";
 import { compressImageFile } from "../lib/image";
@@ -534,11 +535,7 @@ export function RegistrationFormSection({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
-              {error && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-                  {error}
-                </div>
-              )}
+              {error && <InlineAlert variant="error" message={error} />}
 
               {/* Bagian 1: Data Peserta (highlight kuning sesuai gambar) */}
               <div>

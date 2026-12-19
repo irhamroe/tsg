@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, Lock, User as UserIcon } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
+import { InlineAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import type { User } from "../types";
 
@@ -77,11 +78,7 @@ export function LoginPage({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-              {error}
-            </div>
-          )}
+          {error && <InlineAlert variant="error" message={error} />}
 
           <div>
             <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">

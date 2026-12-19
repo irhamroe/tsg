@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Layout, type NavPage } from "./components/Layout";
+import { AppAlertProvider } from "./components/ModernAlertProvider";
 import { apiFetch } from "./lib/api";
 import type { User } from "./types";
 import { CompanyProfilePage } from "./pages/CompanyProfilePage";
@@ -39,7 +40,7 @@ function isUserAllowedInScope(user: User | null, scope: PortalScope): boolean {
   return scope === "admin" ? user.role === "admin" : user.role !== "admin";
 }
 
-export function App() {
+function AppContent() {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [portalScope, setPortalScope] = useState<PortalScope>(
@@ -207,6 +208,14 @@ export function App() {
       {safePage === "users" && <UsersAdminPage currentUser={user} />}
       {safePage === "classes" && <ClassesPage />}
     </Layout>
+  );
+}
+
+export function App() {
+  return (
+    <AppAlertProvider>
+      <AppContent />
+    </AppAlertProvider>
   );
 }
 

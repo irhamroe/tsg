@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Globe, ImagePlus, Newspaper, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { compressImageFile } from "../lib/image";
 import { formatDateIndo, todayYmd } from "../lib/format";
@@ -10,11 +11,9 @@ export function NewsAdminPage({
 }: {
   onPreviewWebsite: () => void;
 }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [items, setItems] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<NewsItem | null>(null);
@@ -118,7 +117,13 @@ export function NewsAdminPage({
   }
 
   async function handleDelete(item: NewsItem) {
-    if (!window.confirm(`Hapus berita "${item.title}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Berita",
+      message: `Hapus berita "${item.title}"? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/cms/news/${item.id}`, { method: "DELETE" });
       setToast({ type: "ok", text: "Berita dihapus." });
@@ -162,18 +167,6 @@ export function NewsAdminPage({
           </button>
         </div>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {loading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">

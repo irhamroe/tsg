@@ -9,6 +9,7 @@ import type {
   SwimClass,
 } from "../types";
 import { AttendanceBadge } from "../components/StatusBadge";
+import { useAppAlert } from "../components/ModernAlertProvider";
 
 interface LocalEntry {
   status: AttendanceStatus | null;
@@ -16,6 +17,7 @@ interface LocalEntry {
 }
 
 export function StudentAttendancePage() {
+  const { setToast } = useAppAlert();
   const [tab, setTab] = useState<"harian" | "rekap">("harian");
   const [date, setDate] = useState(todayYmd());
   const [month, setMonth] = useState(currentYm());
@@ -27,9 +29,6 @@ export function StudentAttendancePage() {
   const [drafts, setDrafts] = useState<Record<number, LocalEntry>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   useEffect(() => {
     apiFetch<{ classes: SwimClass[] }>("/api/classes")
@@ -214,18 +213,6 @@ export function StudentAttendancePage() {
           </button>
         </div>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>

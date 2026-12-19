@@ -27,6 +27,7 @@ import {
   studentToProfileValues,
   type AthleteProfileValues,
 } from "../components/AthleteProfileFields";
+import { useAppAlert } from "../components/ModernAlertProvider";
 
 const EMPTY_PROFILE_VALUES: AthleteProfileValues = {
   name: "",
@@ -46,6 +47,7 @@ const EMPTY_PROFILE_VALUES: AthleteProfileValues = {
 };
 
 export function StudentsPage({ user }: { user: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [classFilter, setClassFilter] = useState("all");
@@ -53,9 +55,6 @@ export function StudentsPage({ user }: { user: User }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Create/Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -281,11 +280,13 @@ export function StudentsPage({ user }: { user: User }) {
   }
 
   async function handleDelete(s: Student) {
-    if (
-      !window.confirm(
-        `Hapus siswa ${s.name} (${s.nis})? Riwayat absensi & SPP siswa ini juga akan terhapus.`
-      )
-    ) {
+    const confirmed = await confirmDialog({
+      title: "Hapus Data Atlet",
+      message: `Hapus siswa ${s.name} (${s.nis})? Riwayat absensi dan SPP siswa ini juga akan terhapus.`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -323,18 +324,6 @@ export function StudentsPage({ user }: { user: User }) {
           </button>
         )}
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Filter */}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">

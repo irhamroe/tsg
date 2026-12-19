@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Calendar, Clock, MapPin, Plus, Trash2, UserCheck, X } from "lucide-react";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import type { Coach, ScheduleItem, SwimClass, User } from "../types";
 
 const DAYS = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
 export function SchedulesPage({ user }: { user: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [classes, setClasses] = useState<SwimClass[]>([]);
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [catFilter, setCatFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Form
   const [classId, setClassId] = useState<number>(0);
@@ -92,7 +91,13 @@ export function SchedulesPage({ user }: { user: User }) {
   }
 
   async function handleDelete(id: number) {
-    if (!window.confirm("Hapus jadwal latihan ini?")) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Jadwal Latihan",
+      message: "Hapus jadwal latihan ini? Tindakan ini tidak dapat dibatalkan.",
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/schedules/${id}`, { method: "DELETE" });
     setToast({ type: "ok", text: "Jadwal dihapus." });
     await loadAll();
@@ -120,18 +125,6 @@ export function SchedulesPage({ user }: { user: User }) {
           </button>
         )}
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Category Filter Tabs */}
       <div className="flex flex-wrap gap-2">

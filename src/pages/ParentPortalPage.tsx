@@ -4,7 +4,6 @@ import {
   Award,
   Calendar,
   CalendarCheck,
-  CheckCircle2,
   Clock,
   CreditCard,
   FileText,
@@ -32,6 +31,7 @@ import type {
 import { AttendanceBadge, SppBadge } from "../components/StatusBadge";
 import { ReceiptModal } from "../components/ReceiptModal";
 import { PerformanceChart } from "../components/PerformanceChart";
+import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
 import {
   AthleteProfileFields,
   isAthleteProfileComplete,
@@ -61,6 +61,7 @@ interface ParentOverview {
 }
 
 export function ParentPortalPage() {
+  const { showAlert } = useAppAlert();
   const [data, setData] = useState<ParentOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<
@@ -132,14 +133,17 @@ export function ParentPortalPage() {
         type: "ok",
         text: "Kelengkapan data atlet berhasil disimpan.",
       });
+      showAlert("success", "Kelengkapan data atlet berhasil disimpan.");
     } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Gagal menyimpan kelengkapan data atlet.";
       setProfileFeedback({
         type: "err",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : "Gagal menyimpan kelengkapan data atlet.",
+        text: msg,
       });
+      showAlert("error", msg);
     } finally {
       setSavingProfile(false);
     }
@@ -632,19 +636,11 @@ export function ParentPortalPage() {
           </div>
 
           {profileFeedback && (
-            <div
-              role="status"
-              className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
-                profileFeedback.type === "ok"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-rose-200 bg-rose-50 text-rose-800"
-              }`}
-            >
-              {profileFeedback.type === "ok" && (
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>{profileFeedback.text}</span>
-            </div>
+            <InlineAlert
+              variant={profileFeedback.type === "ok" ? "success" : "error"}
+              message={profileFeedback.text}
+              className="mt-4"
+            />
           )}
 
           <form onSubmit={handleSaveProfile} className="mt-5 space-y-6">

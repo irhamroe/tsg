@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FileText, Plus, Printer, Trash2, X } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
+import { useAppAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
 import { formatDateIndo, todayYmd } from "../lib/format";
 import type { Student, StudentReport, User } from "../types";
 
 export function ReportsPage({ user }: { user: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
   const [reports, setReports] = useState<StudentReport[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [typeFilter, setTypeFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [viewReport, setViewReport] = useState<StudentReport | null>(null);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   // Form
   const [studentId, setStudentId] = useState<number>(0);
@@ -107,7 +106,13 @@ export function ReportsPage({ user }: { user: User }) {
   }
 
   async function handleDelete(id: number) {
-    if (!window.confirm("Hapus rapor digital ini?")) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Rapor Digital",
+      message: "Hapus rapor digital ini? Tindakan ini tidak dapat dibatalkan.",
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await apiFetch(`/api/reports/${id}`, { method: "DELETE" });
     setToast({ type: "ok", text: "Rapor dihapus." });
     await loadAll();
@@ -146,18 +151,6 @@ export function ReportsPage({ user }: { user: User }) {
           </button>
         )}
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {/* Filter */}
       <div className="flex flex-wrap gap-2">

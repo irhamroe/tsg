@@ -18,6 +18,7 @@ import {
 import type { SppPayment, SwimClass } from "../types";
 import { SppBadge } from "../components/StatusBadge";
 import { ReceiptModal } from "../components/ReceiptModal";
+import { useAppAlert } from "../components/ModernAlertProvider";
 
 interface SppSummary {
   total_bills: number;
@@ -30,6 +31,7 @@ interface SppSummary {
 }
 
 export function SppPaymentPage() {
+  const { setToast, confirmDialog } = useAppAlert();
   const [month, setMonth] = useState(currentYm());
   const [statusFilter, setStatusFilter] = useState("all");
   const [classFilter, setClassFilter] = useState("all");
@@ -39,9 +41,6 @@ export function SppPaymentPage() {
   const [summary, setSummary] = useState<SppSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null
-  );
 
   const [payModalItem, setPayModalItem] = useState<SppPayment | null>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -156,13 +155,13 @@ export function SppPaymentPage() {
   }
 
   async function handleResetPayment(item: SppPayment) {
-    if (
-      !window.confirm(
-        `Batalkan / reset status pembayaran SPP untuk ${item.student_name}?`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Reset Pembayaran SPP",
+      message: `Batalkan dan reset status pembayaran SPP untuk ${item.student_name}?`,
+      confirmLabel: "Ya, Reset",
+      variant: "warning",
+    });
+    if (!confirmed) return;
     try {
       await apiFetch(`/api/spp/${item.id}/reset`, { method: "POST" });
       setToast({ type: "ok", text: "Pembayaran berhasil direset." });
@@ -210,18 +209,6 @@ export function SppPaymentPage() {
             : `Generate Tagihan ${formatMonthIndo(month)}`}
         </button>
       </div>
-
-      {toast && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
-            toast.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
 
       {summary && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

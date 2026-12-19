@@ -596,6 +596,16 @@ function seedExtendedModules(db: DatabaseSync): void {
     registration_payment_bank_logo: "/logo-bni.png",
     registration_payment_account_number: "0584903201",
     registration_payment_account_holder: "Ahmad Muhajir",
+    registration_payment_accounts: JSON.stringify([
+      {
+        bank_name: "Bank BNI",
+        bank_logo: "/logo-bni.png",
+        account_number: "0584903201",
+        account_holder: "Ahmad Muhajir",
+      },
+    ]),
+    registration_payment_fee_amount: "150000",
+    registration_payment_shirt_fee: "0",
     registration_payment_whatsapp: "",
   };
   const insRegSet = db.prepare(

@@ -232,7 +232,7 @@ router.post("/public/registrations", (req, res) => {
 
   const created = db
     .prepare(
-      `SELECT r.*, c.name as desired_class_name
+      `SELECT r.*, c.name as desired_class_name, c.monthly_fee as desired_class_monthly_fee
        FROM registrations r
        LEFT JOIN classes c ON c.id = r.desired_class_id
        WHERE r.id = ?`
@@ -342,6 +342,31 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
     registration_payment_account_holder: getSetting(
       "registration_payment_account_holder",
       "Ahmad Muhajir"
+    ),
+    registration_payment_accounts: getSetting(
+      "registration_payment_accounts",
+      JSON.stringify([
+        {
+          bank_name: getSetting("registration_payment_bank_name", "Bank BNI"),
+          bank_logo: getSetting("registration_payment_bank_logo", "/logo-bni.png"),
+          account_number: getSetting(
+            "registration_payment_account_number",
+            "0584903201"
+          ),
+          account_holder: getSetting(
+            "registration_payment_account_holder",
+            "Ahmad Muhajir"
+          ),
+        },
+      ])
+    ),
+    registration_payment_fee_amount: getSetting(
+      "registration_payment_fee_amount",
+      "150000"
+    ),
+    registration_payment_shirt_fee: getSetting(
+      "registration_payment_shirt_fee",
+      "0"
     ),
     registration_payment_whatsapp: getSetting("registration_payment_whatsapp", ""),
   };
@@ -527,9 +552,45 @@ router.put(
       "registration_payment_bank_logo",
       "registration_payment_account_number",
       "registration_payment_account_holder",
+      "registration_payment_accounts",
+      "registration_payment_fee_amount",
+      "registration_payment_shirt_fee",
       "registration_payment_whatsapp",
     ];
     const body = req.body as Record<string, string>;
+
+    for (const feeKey of [
+      "registration_payment_fee_amount",
+      "registration_payment_shirt_fee",
+    ]) {
+      const raw = body[feeKey];
+      if (raw !== undefined && raw.trim() !== "") {
+        const num = Number(raw);
+        if (!Number.isFinite(num) || num < 0) {
+          res.status(400).json({
+            error: "Nominal biaya pendaftaran dan kaos club harus berupa angka positif atau 0.",
+          });
+          return;
+        }
+      }
+    }
+
+    if (body.registration_payment_accounts !== undefined) {
+      try {
+        const parsed = JSON.parse(body.registration_payment_accounts);
+        if (!Array.isArray(parsed)) {
+          res.status(400).json({
+            error: "Format daftar rekening pembayaran tidak valid.",
+          });
+          return;
+        }
+      } catch {
+        res.status(400).json({
+          error: "Format JSON daftar rekening pembayaran tidak valid.",
+        });
+        return;
+      }
+    }
 
     const minVal = body.registration_min_age?.trim()
       ? Number(body.registration_min_age)

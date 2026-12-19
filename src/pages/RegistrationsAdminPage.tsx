@@ -17,11 +17,16 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { useAppAlert } from "../components/ModernAlertProvider";
-import { RegistrationPaymentInfo } from "../components/RegistrationAlertDialog";
+import {
+  RegistrationPaymentInfo,
+  parsePaymentAccountsFromSettings,
+  parseRupiahSetting,
+} from "../components/RegistrationAlertDialog";
 import { apiFetch, ApiError } from "../lib/api";
-import { formatDateIndo, normalizeWaPhone } from "../lib/format";
+import { formatDateIndo, formatRupiah, normalizeWaPhone } from "../lib/format";
 import { compressImageFile } from "../lib/image";
 import type {
+  RegistrationBankAccount,
   RegistrationItem,
   RegistrationLocation,
   RegistrationSettings,
@@ -74,8 +79,28 @@ export function RegistrationsAdminPage({
     registration_payment_bank_logo: "/logo-bni.png",
     registration_payment_account_number: "0584903201",
     registration_payment_account_holder: "Ahmad Muhajir",
+    registration_payment_accounts: JSON.stringify([
+      {
+        bank_name: "Bank BNI",
+        bank_logo: "/logo-bni.png",
+        account_number: "0584903201",
+        account_holder: "Ahmad Muhajir",
+      },
+    ]),
+    registration_payment_fee_amount: "150000",
+    registration_payment_shirt_fee: "0",
     registration_payment_whatsapp: "",
   });
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    RegistrationBankAccount[]
+  >([
+    {
+      bank_name: "Bank BNI",
+      bank_logo: "/logo-bni.png",
+      account_number: "0584903201",
+      account_holder: "Ahmad Muhajir",
+    },
+  ]);
 
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -107,6 +132,7 @@ export function RegistrationsAdminPage({
       setItems(rRes.registrations);
       setSummary(rRes.summary);
       setSettings(rRes.settings);
+      setPaymentAccounts(parsePaymentAccountsFromSettings(rRes.settings));
       setLocations(rRes.locations || []);
       const drafts: Record<
         number,
@@ -131,15 +157,38 @@ export function RegistrationsAdminPage({
     loadAll();
   }, [loadAll]);
 
+  function updatePaymentAccountsList(next: RegistrationBankAccount[]) {
+    setPaymentAccounts(next);
+    const first = next[0];
+    setSettings((prev) => ({
+      ...prev,
+      registration_payment_accounts: JSON.stringify(next),
+      registration_payment_bank_name: first ? first.bank_name : "",
+      registration_payment_bank_logo: first ? first.bank_logo : "",
+      registration_payment_account_number: first ? first.account_number : "",
+      registration_payment_account_holder: first ? first.account_holder : "",
+    }));
+  }
+
   async function saveSettings(e: FormEvent) {
     e.preventDefault();
     setSavingSettings(true);
     setToast(null);
     try {
+      const first = paymentAccounts[0];
+      const payload: RegistrationSettings = {
+        ...settings,
+        registration_payment_accounts: JSON.stringify(paymentAccounts),
+        registration_payment_bank_name: first ? first.bank_name : "",
+        registration_payment_bank_logo: first ? first.bank_logo : "",
+        registration_payment_account_number: first ? first.account_number : "",
+        registration_payment_account_holder: first ? first.account_holder : "",
+      };
       await apiFetch("/api/registrations/settings", {
         method: "PUT",
-        body: JSON.stringify(settings),
+        body: JSON.stringify(payload),
       });
+      setSettings(payload);
       setToast({
         type: "ok",
         text: "Pengaturan formulir pendaftaran berhasil disimpan.",
@@ -155,14 +204,18 @@ export function RegistrationsAdminPage({
     }
   }
 
-  async function handleBankLogoUpload(file: File | undefined) {
+  async function handleBankLogoUpload(
+    index: number,
+    file: File | undefined
+  ) {
     if (!file) return;
     try {
       const dataUrl = await compressImageFile(file, 480, 0.9, true);
-      setSettings((prev) => ({
-        ...prev,
-        registration_payment_bank_logo: dataUrl,
-      }));
+      updatePaymentAccountsList(
+        paymentAccounts.map((acc, idx) =>
+          idx === index ? { ...acc, bank_logo: dataUrl } : acc
+        )
+      );
       setToast({
         type: "ok",
         text: "Logo bank berhasil dipilih. Klik Simpan Pengaturan untuk menerapkan.",
@@ -872,146 +925,119 @@ export function RegistrationsAdminPage({
             />
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-            <div className="flex items-start gap-2.5">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                <CreditCard className="h-4 w-4" aria-hidden="true" />
+          <div className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+              <div className="flex items-start gap-2.5">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Rincian Biaya & Rekening Pembayaran (Opsional)
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Rincian biaya ditampilkan saat konfirmasi pengiriman dan setelah
+                    formulir terkirim. Jumlah rekening bank bersifat opsional (0, 1,
+                    atau lebih).
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Informasi Pembayaran Biaya Pendaftaran
-                </h3>
-                <p className="text-xs text-slate-600">
-                  Ditampilkan di dialog konfirmasi pendaftar di atas tombol Kirim
-                  Bukti ke Admin.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updatePaymentAccountsList([
+                    ...paymentAccounts,
+                    {
+                      bank_name: "",
+                      bank_logo: "",
+                      account_number: "",
+                      account_holder: "",
+                    },
+                  ])
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#153c78] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0f2d5c]"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Tambah Rekening Bank
+              </button>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
-                Teks Pengantar Pembayaran
-              </label>
-              <input
-                type="text"
-                value={settings.registration_payment_instruction}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    registration_payment_instruction: e.target.value,
-                  })
-                }
-                placeholder="Silahkan melakukan pembayaran biaya pendaftaran ke :"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-              />
+            {/* Rincian Biaya */}
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Biaya Pendaftaran (Rp)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={settings.registration_payment_fee_amount}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_fee_amount: e.target.value,
+                    })
+                  }
+                  placeholder="150000"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-mono text-sm font-bold outline-none focus:border-cyan-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Kaos Club (Rp)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={settings.registration_payment_shirt_fee}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      registration_payment_shirt_fee: e.target.value,
+                    })
+                  }
+                  placeholder="0"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-mono text-sm font-bold outline-none focus:border-cyan-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-600">
+                  Iuran Bulan Pertama (Otomatis)
+                </label>
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs text-slate-700">
+                  <p className="font-bold text-[#153c78]">
+                    Mengikuti tarif kelas yang dipilih:
+                  </p>
+                  <p className="mt-0.5 leading-snug text-slate-600">
+                    {classes.length > 0
+                      ? classes
+                          .map((c) => `${c.name}: ${formatRupiah(c.monthly_fee)}`)
+                          .join(" | ")
+                      : "Sesuai Master Data -> Kelas dan Tarif"}
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Nama Bank
+                  Teks Pengantar Pembayaran
                 </label>
                 <input
                   type="text"
-                  value={settings.registration_payment_bank_name}
+                  value={settings.registration_payment_instruction}
                   onChange={(e) =>
                     setSettings({
                       ...settings,
-                      registration_payment_bank_name: e.target.value,
+                      registration_payment_instruction: e.target.value,
                     })
                   }
-                  placeholder="Contoh: Bank BNI"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Digunakan sebagai teks alternatif logo (dan ditampilkan jika
-                  logo bank dikosongkan).
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Logo Bank
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
-                    <ImagePlus className="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                    <span>Upload Logo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        handleBankLogoUpload(e.target.files?.[0]);
-                        e.target.value = "";
-                      }}
-                      className="hidden"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSettings({
-                        ...settings,
-                        registration_payment_bank_logo: "/logo-bni.png",
-                        registration_payment_bank_name: "Bank BNI",
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Default BNI
-                  </button>
-                  {settings.registration_payment_bank_logo && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSettings({
-                          ...settings,
-                          registration_payment_bank_logo: "",
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                    >
-                      Pakai Teks Saja
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Nomor Rekening
-                </label>
-                <input
-                  type="text"
-                  value={settings.registration_payment_account_number}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      registration_payment_account_number: e.target.value,
-                    })
-                  }
-                  placeholder="0584903201"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-bold outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-600">
-                  Atas Nama Rekening
-                </label>
-                <input
-                  type="text"
-                  value={settings.registration_payment_account_holder}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      registration_payment_account_holder: e.target.value,
-                    })
-                  }
-                  placeholder="Ahmad Muhajir"
+                  placeholder="Silahkan melakukan pembayaran biaya pendaftaran ke :"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
                 />
               </div>
@@ -1035,16 +1061,189 @@ export function RegistrationsAdminPage({
               </div>
             </div>
 
+            {/* Daftar Rekening Bank (0, 1, 2, ...) */}
+            {paymentAccounts.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-4 text-center text-xs text-slate-600">
+                Belum ada nomor rekening yang dicantumkan (opsional). Hanya rincian
+                biaya pendaftaran yang akan tampil ke calon pendaftar.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {paymentAccounts.map((acc, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wide text-[#153c78]">
+                        Rekening Bank #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePaymentAccountsList(
+                            paymentAccounts.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Hapus Rekening
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                          Nama Bank
+                        </label>
+                        <input
+                          type="text"
+                          value={acc.bank_name}
+                          onChange={(e) =>
+                            updatePaymentAccountsList(
+                              paymentAccounts.map((row, i) =>
+                                i === idx
+                                  ? { ...row, bank_name: e.target.value }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="Contoh: Bank BNI"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:bg-white"
+                        />
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Ditampilkan jika logo kosong dan sebagai teks alternatif
+                          logo.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                          Logo Bank
+                        </label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
+                            <ImagePlus
+                              className="h-4 w-4 text-cyan-700"
+                              aria-hidden="true"
+                            />
+                            <span>Upload Logo</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => {
+                                handleBankLogoUpload(idx, e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updatePaymentAccountsList(
+                                paymentAccounts.map((row, i) =>
+                                  i === idx
+                                    ? {
+                                        ...row,
+                                        bank_logo: "/logo-bni.png",
+                                        bank_name: row.bank_name || "Bank BNI",
+                                      }
+                                    : row
+                                )
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Logo BNI
+                          </button>
+                          {acc.bank_logo && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updatePaymentAccountsList(
+                                  paymentAccounts.map((row, i) =>
+                                    i === idx ? { ...row, bank_logo: "" } : row
+                                  )
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            >
+                              Pakai Teks Saja
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                          Nomor Rekening
+                        </label>
+                        <input
+                          type="text"
+                          value={acc.account_number}
+                          onChange={(e) =>
+                            updatePaymentAccountsList(
+                              paymentAccounts.map((row, i) =>
+                                i === idx
+                                  ? { ...row, account_number: e.target.value }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="0584903201"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 font-mono text-sm font-bold outline-none focus:border-cyan-500 focus:bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-bold text-slate-600">
+                          Atas Nama Rekening
+                        </label>
+                        <input
+                          type="text"
+                          value={acc.account_holder}
+                          onChange={(e) =>
+                            updatePaymentAccountsList(
+                              paymentAccounts.map((row, i) =>
+                                i === idx
+                                  ? { ...row, account_holder: e.target.value }
+                                  : row
+                              )
+                            )
+                          }
+                          placeholder="Ahmad Muhajir"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div>
               <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Pratinjau di Halaman Pendaftar
+                Pratinjau di Halaman Pendaftar (Contoh Kelas{" "}
+                {classes[0]?.name || "Pemula"})
               </p>
               <RegistrationPaymentInfo
                 instruction={settings.registration_payment_instruction}
-                bankName={settings.registration_payment_bank_name}
-                bankLogo={settings.registration_payment_bank_logo}
-                accountNumber={settings.registration_payment_account_number}
-                accountHolder={settings.registration_payment_account_holder}
+                accounts={paymentAccounts}
+                registrationFee={parseRupiahSetting(
+                  settings.registration_payment_fee_amount,
+                  150000
+                )}
+                firstMonthFee={classes[0]?.monthly_fee ?? null}
+                shirtFee={parseRupiahSetting(
+                  settings.registration_payment_shirt_fee,
+                  0
+                )}
+                className={classes[0]?.name ?? null}
               />
             </div>
           </div>

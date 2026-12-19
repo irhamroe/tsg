@@ -21,6 +21,8 @@ import {
   RegistrationAlertDialog,
   RegistrationPaymentInfo,
   buildRegistrationProofWaUrl,
+  parsePaymentAccountsFromSettings,
+  parseRupiahSetting,
   type RegistrationAlertState,
 } from "./RegistrationAlertDialog";
 import type { RegistrationItem, RegistrationLocation, SwimClass } from "../types";
@@ -108,15 +110,31 @@ export function RegistrationFormSection({
       settings.whatsapp_number ||
       "6281234567890"
   );
+  const registrationFeeAmount = parseRupiahSetting(
+    settings.registration_payment_fee_amount,
+    150000
+  );
+  const shirtFeeAmount = parseRupiahSetting(
+    settings.registration_payment_shirt_fee,
+    0
+  );
+  const paymentAccounts = parsePaymentAccountsFromSettings(settings);
+  const selectedClassObj =
+    classes.find((c) => String(c.id) === desiredClassId) || null;
   const paymentInfo = {
     instruction:
       settings.registration_payment_instruction ??
       "Silahkan melakukan pembayaran biaya pendaftaran ke :",
-    bankName: settings.registration_payment_bank_name ?? "Bank BNI",
-    bankLogo: settings.registration_payment_bank_logo ?? "/logo-bni.png",
-    accountNumber: settings.registration_payment_account_number ?? "0584903201",
-    accountHolder: settings.registration_payment_account_holder ?? "Ahmad Muhajir",
+    accounts: paymentAccounts,
+    registrationFee: registrationFeeAmount,
+    shirtFee: shirtFeeAmount,
   };
+  const submittedClassFee = submitted?.registration
+    ? submitted.registration.desired_class_monthly_fee ??
+      classes.find((c) => c.id === submitted.registration.desired_class_id)
+        ?.monthly_fee ??
+      null
+    : null;
   const minAgeVal = Number(settings.registration_min_age);
   const maxAgeVal = Number(settings.registration_max_age);
   const minAge =
@@ -179,6 +197,7 @@ export function RegistrationFormSection({
   }
 
   function handleCloseAlert() {
+    if (submitting) return;
     const target = alertModal?.focusTarget;
     setAlertModal(null);
     if (!target) return;
@@ -251,6 +270,32 @@ export function RegistrationFormSection({
       });
       return;
     }
+    setAlertModal({
+      variant: "confirm",
+      title: "Konfirmasi Pengiriman Pendaftaran",
+      message:
+        "Periksa kembali data peserta dan rincian biaya pendaftaran di bawah ini sebelum mengirim formulir.",
+      confirmSummary: {
+        fullName: fullName.trim(),
+        birthDateLabel: birthDate ? formatDateIndo(birthDate) : "-",
+        trainingLocation: trainingLocation || firstAvailableLoc || "-",
+        className: selectedClassObj
+          ? `Kelas ${selectedClassObj.name}`
+          : "Konsultasikan dengan Pelatih",
+        parentName: parentName.trim(),
+        parentPhone: parentPhone.trim(),
+      },
+      feeBreakdown: {
+        registrationFee: registrationFeeAmount,
+        firstMonthFee: selectedClassObj?.monthly_fee ?? null,
+        shirtFee: shirtFeeAmount,
+        className: selectedClassObj?.name ?? null,
+      },
+    });
+  }
+
+  async function executeSubmitRegistration() {
+    setError("");
     setSubmitting(true);
     try {
       const res = await apiFetch<{
@@ -277,6 +322,10 @@ export function RegistrationFormSection({
           parent_phone: parentPhone,
         }),
       });
+      const resolvedClassFee =
+        res.registration.desired_class_monthly_fee ??
+        selectedClassObj?.monthly_fee ??
+        null;
       setSubmitted(res);
       onSubmitted?.();
       setAlertModal({
@@ -285,6 +334,12 @@ export function RegistrationFormSection({
         message:
           "Data calon siswa sudah tercatat. Silakan unduh atau cetak bukti pendaftaran untuk ditunjukkan saat verifikasi di lokasi latihan.",
         registration: res.registration,
+        feeBreakdown: {
+          registrationFee: registrationFeeAmount,
+          firstMonthFee: resolvedClassFee,
+          shirtFee: shirtFeeAmount,
+          className: res.registration.desired_class_name ?? null,
+        },
       });
       setFullName("");
       setNickname("");
@@ -386,7 +441,9 @@ export function RegistrationFormSection({
 
                 <RegistrationPaymentInfo
                   {...paymentInfo}
-                  className="mx-auto mt-5 max-w-md"
+                  firstMonthFee={submittedClassFee}
+                  className={submitted.registration.desired_class_name ?? null}
+                  wrapperClassName="mx-auto mt-5 max-w-md"
                 />
 
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -936,9 +993,11 @@ export function RegistrationFormSection({
       <RegistrationAlertDialog
         alert={alertModal}
         downloading={downloading}
+        submitting={submitting}
         adminWa={waAdmin}
         paymentInfo={paymentInfo}
         onClose={handleCloseAlert}
+        onConfirmSubmit={executeSubmitRegistration}
         onDownload={handleDownloadRegistration}
         onPrint={handlePrintFromAlert}
       />

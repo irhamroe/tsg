@@ -282,6 +282,7 @@ export interface RegistrationItem {
   student_photo: string;
   desired_class_id: number | null;
   desired_class_name?: string | null;
+  desired_class_monthly_fee?: number | null;
   parent_name: string;
   parent_phone: string;
   status: RegistrationStatus;
@@ -299,6 +300,13 @@ export interface RegistrationLocation {
   active: number;
   registered_count: number;
   remaining_quota: number | null;
+}
+
+export interface RegistrationBankAccount {
+  bank_name: string;
+  bank_logo: string;
+  account_number: string;
+  account_holder: string;
 }
 
 export interface RegistrationSettings {
@@ -319,6 +327,9 @@ export interface RegistrationSettings {
   registration_payment_bank_logo: string;
   registration_payment_account_number: string;
   registration_payment_account_holder: string;
+  registration_payment_accounts: string;
+  registration_payment_fee_amount: string;
+  registration_payment_shirt_fee: string;
   registration_payment_whatsapp: string;
 }
 

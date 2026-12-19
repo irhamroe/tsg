@@ -3,12 +3,76 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   MessageCircle,
+  Pencil,
   Printer,
+  Send,
   X,
 } from "lucide-react";
-import type { RegistrationItem } from "../types";
+import { formatRupiah } from "../lib/format";
+import type { RegistrationBankAccount, RegistrationItem } from "../types";
+
+export function parsePaymentAccountsFromSettings(settings: {
+  registration_payment_accounts?: string;
+  registration_payment_bank_name?: string;
+  registration_payment_bank_logo?: string;
+  registration_payment_account_number?: string;
+  registration_payment_account_holder?: string;
+}): RegistrationBankAccount[] {
+  const rawJson = settings.registration_payment_accounts;
+  if (rawJson !== undefined) {
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .filter(
+            (item): item is Partial<RegistrationBankAccount> =>
+              Boolean(item) && typeof item === "object"
+          )
+          .map((item) => ({
+            bank_name: String(item.bank_name || "").trim(),
+            bank_logo: String(item.bank_logo || "").trim(),
+            account_number: String(item.account_number || "").trim(),
+            account_holder: String(item.account_holder || "").trim(),
+          }))
+          .filter(
+            (acc) =>
+              acc.bank_name ||
+              acc.bank_logo ||
+              acc.account_number ||
+              acc.account_holder
+          );
+      }
+    } catch {
+      return [];
+    }
+  }
+
+  const fallbackNum = (settings.registration_payment_account_number ?? "0584903201").trim();
+  const fallbackName = (settings.registration_payment_bank_name ?? "Bank BNI").trim();
+  const fallbackLogo = (settings.registration_payment_bank_logo ?? "/logo-bni.png").trim();
+  const fallbackHolder = (settings.registration_payment_account_holder ?? "Ahmad Muhajir").trim();
+  if (!fallbackNum && !fallbackName && !fallbackLogo && !fallbackHolder) {
+    return [];
+  }
+  return [
+    {
+      bank_name: fallbackName,
+      bank_logo: fallbackLogo,
+      account_number: fallbackNum,
+      account_holder: fallbackHolder,
+    },
+  ];
+}
+
+export function parseRupiahSetting(val: string | undefined, fallback = 0): number {
+  if (val === undefined || val.trim() === "") return fallback;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return Math.round(num);
+}
 
 export function buildRegistrationProofWaUrl(
   waAdmin: string,
@@ -27,93 +91,200 @@ export function buildRegistrationProofWaUrl(
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
 }
 
-export interface RegistrationPaymentConfig {
+export interface RegistrationFeeConfig {
+  registrationFee?: number;
+  firstMonthFee?: number | null;
+  shirtFee?: number;
+  className?: string | null;
+}
+
+export interface RegistrationPaymentConfig extends RegistrationFeeConfig {
   instruction?: string;
-  bankName?: string;
-  bankLogo?: string;
-  accountNumber?: string;
-  accountHolder?: string;
+  accounts?: RegistrationBankAccount[];
+}
+
+export function RegistrationFeeBreakdown({
+  registrationFee = 0,
+  firstMonthFee = null,
+  shirtFee = 0,
+  className,
+  wrapperClassName = "",
+}: RegistrationFeeConfig & {
+  wrapperClassName?: string;
+}) {
+  const safeRegFee = Math.max(0, registrationFee || 0);
+  const safeShirtFee = Math.max(0, shirtFee || 0);
+  const hasClassFee =
+    typeof firstMonthFee === "number" && Number.isFinite(firstMonthFee);
+  const safeFirstMonth = hasClassFee ? Math.max(0, firstMonthFee) : 0;
+  const totalAmount = safeRegFee + safeFirstMonth + safeShirtFee;
+
+  return (
+    <div
+      className={`rounded-xl border border-sky-200 bg-sky-50/75 p-4 text-left ${wrapperClassName}`}
+    >
+      <p className="text-xs font-extrabold uppercase tracking-wide text-[#153c78]">
+        Rincian Biaya Pendaftaran
+      </p>
+      <dl className="mt-2.5 space-y-1.5 text-xs sm:text-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-slate-700">Biaya Pendaftaran</dt>
+          <dd className="font-bold text-slate-900">
+            {formatRupiah(safeRegFee)}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-slate-700">
+            Iuran Bulan Pertama
+            {className ? ` (Kelas ${className})` : ""}
+          </dt>
+          <dd className="font-bold text-slate-900">
+            {hasClassFee
+              ? formatRupiah(safeFirstMonth)
+              : "Menunggu penentuan kelas"}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <dt className="text-slate-700">Kaos Club</dt>
+          <dd className="font-bold text-slate-900">
+            {formatRupiah(safeShirtFee)}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-2 border-t border-sky-200 pt-2">
+          <dt className="font-extrabold text-[#153c78]">Total Pembayaran</dt>
+          <dd className="text-sm font-extrabold text-[#153c78] sm:text-base">
+            {formatRupiah(totalAmount)}
+            {!hasClassFee ? " + Iuran kelas" : ""}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
 }
 
 export function RegistrationPaymentInfo({
   instruction = "Silahkan melakukan pembayaran biaya pendaftaran ke :",
-  bankName = "Bank BNI",
-  bankLogo = "/logo-bni.png",
-  accountNumber = "0584903201",
-  accountHolder = "Ahmad Muhajir",
-  className = "",
+  accounts = [
+    {
+      bank_name: "Bank BNI",
+      bank_logo: "/logo-bni.png",
+      account_number: "0584903201",
+      account_holder: "Ahmad Muhajir",
+    },
+  ],
+  registrationFee = 0,
+  firstMonthFee = null,
+  shirtFee = 0,
+  className: selectedClassName,
+  wrapperClassName = "",
 }: RegistrationPaymentConfig & {
-  className?: string;
+  wrapperClassName?: string;
 }) {
   const cleanInstruction = instruction.trim();
-  const cleanBankName = bankName.trim();
-  const cleanBankLogo = bankLogo.trim();
-  const cleanAccountNumber = accountNumber.trim();
-  const cleanAccountHolder = accountHolder.trim();
-
-  if (!cleanInstruction && !cleanAccountNumber && !cleanAccountHolder) {
-    return null;
-  }
+  const validAccounts = accounts.filter(
+    (acc) =>
+      acc.bank_name.trim() ||
+      acc.bank_logo.trim() ||
+      acc.account_number.trim() ||
+      acc.account_holder.trim()
+  );
 
   return (
-    <div
-      className={`rounded-xl border border-amber-200 bg-amber-50/75 p-4 text-left ${className}`}
-    >
-      {cleanInstruction && (
-        <p className="text-xs font-bold text-slate-800 sm:text-sm">
-          {cleanInstruction}
-        </p>
-      )}
-      {(cleanBankLogo || cleanBankName || cleanAccountNumber) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2">
-          {cleanBankLogo ? (
-            <img
-              src={cleanBankLogo}
-              alt={cleanBankName || "Logo Bank"}
-              className="h-5 w-auto max-w-[120px] object-contain"
-            />
-          ) : cleanBankName ? (
-            <span className="text-sm font-extrabold text-[#153c78]">
-              {cleanBankName}
-            </span>
-          ) : null}
-          {cleanAccountNumber && (
-            <>
-              {(cleanBankLogo || cleanBankName) && (
-                <span className="text-sm font-extrabold text-slate-700">:</span>
-              )}
-              <span className="font-mono text-base font-extrabold tracking-wider text-[#153c78]">
-                {cleanAccountNumber}
-              </span>
-            </>
+    <div className={`space-y-3 ${wrapperClassName}`}>
+      <RegistrationFeeBreakdown
+        registrationFee={registrationFee}
+        firstMonthFee={firstMonthFee}
+        shirtFee={shirtFee}
+        className={selectedClassName}
+      />
+
+      {validAccounts.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/75 p-4 text-left">
+          {cleanInstruction && (
+            <p className="text-xs font-bold text-slate-800 sm:text-sm">
+              {cleanInstruction}
+            </p>
           )}
+          <div className="mt-2.5 space-y-2.5">
+            {validAccounts.map((acc, idx) => (
+              <div
+                key={`${acc.account_number}-${idx}`}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2.5"
+              >
+                {(acc.bank_logo.trim() ||
+                  acc.bank_name.trim() ||
+                  acc.account_number.trim()) && (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {acc.bank_logo.trim() ? (
+                      <img
+                        src={acc.bank_logo}
+                        alt={acc.bank_name.trim() || "Logo Bank"}
+                        className="h-5 w-auto max-w-[120px] object-contain"
+                      />
+                    ) : acc.bank_name.trim() ? (
+                      <span className="text-sm font-extrabold text-[#153c78]">
+                        {acc.bank_name.trim()}
+                      </span>
+                    ) : null}
+                    {acc.account_number.trim() && (
+                      <>
+                        {(acc.bank_logo.trim() || acc.bank_name.trim()) && (
+                          <span className="text-sm font-extrabold text-slate-700">
+                            :
+                          </span>
+                        )}
+                        <span className="font-mono text-base font-extrabold tracking-wider text-[#153c78]">
+                          {acc.account_number.trim()}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
+                {acc.account_holder.trim() && (
+                  <p className="mt-1.5 text-xs text-slate-700 sm:text-sm">
+                    Atas Nama :{" "}
+                    <span className="font-bold text-slate-900">
+                      {acc.account_holder.trim()}
+                    </span>
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-      )}
-      {cleanAccountHolder && (
-        <p className="mt-2 text-xs text-slate-700 sm:text-sm">
-          Atas Nama :{" "}
-          <span className="font-bold text-slate-900">{cleanAccountHolder}</span>
-        </p>
       )}
     </div>
   );
 }
 
+export interface RegistrationConfirmSummary {
+  fullName: string;
+  birthDateLabel: string;
+  trainingLocation: string;
+  className: string;
+  parentName: string;
+  parentPhone: string;
+}
+
 export interface RegistrationAlertState {
-  variant: "success" | "warning" | "error";
+  variant: "confirm" | "success" | "warning" | "error";
   title: string;
   message: string;
   actionLabel?: string;
   registration?: RegistrationItem;
+  confirmSummary?: RegistrationConfirmSummary;
+  feeBreakdown?: RegistrationFeeConfig;
   focusTarget?: "birthDate" | "location" | "photo";
 }
 
 interface RegistrationAlertDialogProps {
   alert: RegistrationAlertState | null;
   downloading?: boolean;
+  submitting?: boolean;
   adminWa?: string;
   paymentInfo?: RegistrationPaymentConfig;
   onClose: () => void;
+  onConfirmSubmit?: () => void;
   onDownload?: (reg: RegistrationItem) => void;
   onPrint?: () => void;
 }
@@ -121,9 +292,11 @@ interface RegistrationAlertDialogProps {
 export function RegistrationAlertDialog({
   alert,
   downloading = false,
+  submitting = false,
   adminWa = "6281234567890",
   paymentInfo,
   onClose,
+  onConfirmSubmit,
   onDownload,
   onPrint,
 }: RegistrationAlertDialogProps) {
@@ -190,10 +363,18 @@ export function RegistrationAlertDialog({
 
   if (!alert) return null;
 
+  const isConfirm = alert.variant === "confirm";
   const isSuccess = alert.variant === "success";
   const isWarning = alert.variant === "warning";
 
-  const statusMeta = isSuccess
+  const statusMeta = isConfirm
+    ? {
+        badgeBg: "bg-sky-50 border-sky-200 text-[#153c78]",
+        barColor: "bg-[#153c78]",
+        badgeLabel: "Konfirmasi Pengiriman",
+        icon: <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden="true" />,
+      }
+    : isSuccess
     ? {
         badgeBg: "bg-emerald-50 border-emerald-200 text-emerald-800",
         barColor: "bg-[#153c78]",
@@ -215,6 +396,7 @@ export function RegistrationAlertDialog({
       };
 
   const reg = alert.registration;
+  const confirmSummary = alert.confirmSummary;
 
   return (
     <div
@@ -267,6 +449,49 @@ export function RegistrationAlertDialog({
             {alert.message}
           </p>
 
+          {isConfirm && confirmSummary && (
+            <div className="mt-5 space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <dl className="space-y-2 text-xs sm:text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Nama Peserta</dt>
+                    <dd className="font-bold text-slate-900">
+                      {confirmSummary.fullName}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Tanggal Lahir</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {confirmSummary.birthDateLabel}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Lokasi Latihan</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {confirmSummary.trainingLocation || "-"}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Program Kelas</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {confirmSummary.className}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="text-slate-600">Orang Tua / Wali</dt>
+                    <dd className="font-semibold text-slate-900">
+                      {confirmSummary.parentName} ({confirmSummary.parentPhone})
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {alert.feeBreakdown && (
+                <RegistrationFeeBreakdown {...alert.feeBreakdown} />
+              )}
+            </div>
+          )}
+
           {isSuccess && reg && (
             <>
               <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -298,12 +523,38 @@ export function RegistrationAlertDialog({
                 </dl>
               </div>
 
-              <RegistrationPaymentInfo {...paymentInfo} className="mt-4" />
+              <RegistrationPaymentInfo
+                {...paymentInfo}
+                {...(alert.feeBreakdown || {})}
+                wrapperClassName="mt-4"
+              />
             </>
           )}
 
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:justify-end">
-            {isSuccess && reg ? (
+            {isConfirm ? (
+              <>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={onClose}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-extrabold text-slate-800 transition-colors hover:bg-slate-100 active:bg-slate-200 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
+                >
+                  <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Ubah</span>
+                </button>
+                <button
+                  type="button"
+                  data-dialog-primary
+                  disabled={submitting}
+                  onClick={onConfirmSubmit}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#153c78] px-6 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-[#0f2d5c] active:bg-[#0b2247] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153c78]"
+                >
+                  <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{submitting ? "Mengirim..." : "Kirim"}</span>
+                </button>
+              </>
+            ) : isSuccess && reg ? (
               <>
                 <button
                   type="button"

@@ -617,4 +617,81 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(updated.total_amount, 650000);
     assert.equal(updated.status, "dibayar");
   });
+
+  it("allows coach to update own profile including photo and change password", async () => {
+    const adminForbidden = await request("GET", "/api/coaches/me", null, adminToken);
+    assert.equal(adminForbidden.status, 403);
+
+    const meCoach = await request("GET", "/api/coaches/me", null, coachToken);
+    assert.equal(meCoach.status, 200);
+    const originalName = meCoach.data.coach.name;
+
+    const updateProfile = await request(
+      "PUT",
+      "/api/coaches/me",
+      {
+        name: "Ahmad Muhajir Updated",
+        phone: "081299998888",
+        specialty: "Gaya Bebas & Kupu-Kupu",
+        gender: "L",
+        birth_place: "Malang",
+        birth_date: "1992-08-17",
+        address: "Jl. Tirta Sani No. 10, Karangploso",
+        photo_data: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
+      },
+      coachToken
+    );
+    assert.equal(updateProfile.status, 200);
+    assert.equal(updateProfile.data.coach.name, "Ahmad Muhajir Updated");
+    assert.equal(updateProfile.data.coach.gender, "L");
+    assert.equal(updateProfile.data.coach.birth_place, "Malang");
+    assert.equal(updateProfile.data.coach.birth_date, "1992-08-17");
+    assert.equal(
+      updateProfile.data.coach.address,
+      "Jl. Tirta Sani No. 10, Karangploso"
+    );
+    assert.ok(updateProfile.data.coach.photo_data.startsWith("data:image/"));
+
+    const authMe = await request("GET", "/api/auth/me", null, coachToken);
+    assert.equal(authMe.status, 200);
+    assert.equal(authMe.data.user.name, "Ahmad Muhajir Updated");
+
+    // Restore original name while keeping other tests unaffected
+    const restoreProfile = await request(
+      "PUT",
+      "/api/coaches/me",
+      { name: originalName },
+      coachToken
+    );
+    assert.equal(restoreProfile.status, 200);
+
+    const changePw = await request(
+      "POST",
+      "/api/auth/change-password",
+      {
+        current_password: "123456",
+        new_password: "coachnewpass",
+      },
+      coachToken
+    );
+    assert.equal(changePw.status, 200);
+
+    const loginNew = await request("POST", "/api/auth/login", {
+      username: "muhajir01",
+      password: "coachnewpass",
+      portal: "member",
+    });
+    assert.equal(loginNew.status, 200);
+
+    const revertPw = await request(
+      "POST",
+      "/api/auth/change-password",
+      {
+        current_password: "coachnewpass",
+        new_password: "123456",
+      },
+      loginNew.data.token
+    );
+    assert.equal(revertPw.status, 200);
+  });
 });

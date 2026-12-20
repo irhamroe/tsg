@@ -34,8 +34,13 @@ export interface Coach {
   name: string;
   phone: string;
   specialty: string;
+  gender?: string;
+  birth_place?: string;
+  birth_date?: string;
+  address?: string;
   assigned_class_id: number | null;
   assigned_class_name?: string | null;
+  photo_data?: string;
   active: number;
   user_id?: number | null;
   login_username?: string | null;
@@ -148,6 +153,7 @@ export interface CoachAttendanceRow {
   coach_name: string;
   phone: string;
   specialty: string;
+  coach_photo?: string | null;
   assigned_class_id: number | null;
   assigned_class_name: string | null;
   taught_class_id?: number | null;

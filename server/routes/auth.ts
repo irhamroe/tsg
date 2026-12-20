@@ -148,9 +148,18 @@ router.post("/logout", (_req, res) => {
 
 router.get("/me", requireAuth, (req, res) => {
   const db = getDb();
+  const freshUser = req.user?.id
+    ? (db
+        .prepare(
+          "SELECT id, username, role, name, coach_id, student_id FROM users WHERE id = ?"
+        )
+        .get(req.user.id) as AuthUser | undefined)
+    : undefined;
+  const activeUser = freshUser ?? req.user;
+
   let coach = null;
   let student = null;
-  if (req.user?.coach_id) {
+  if (activeUser?.coach_id) {
     coach = db
       .prepare(
         `SELECT c.*, cl.name as assigned_class_name
@@ -158,9 +167,9 @@ router.get("/me", requireAuth, (req, res) => {
          LEFT JOIN classes cl ON cl.id = c.assigned_class_id
          WHERE c.id = ?`
       )
-      .get(req.user.coach_id);
+      .get(activeUser.coach_id);
   }
-  if (req.user?.student_id) {
+  if (activeUser?.student_id) {
     student = db
       .prepare(
         `SELECT s.*, cl.name as class_name
@@ -168,9 +177,9 @@ router.get("/me", requireAuth, (req, res) => {
          JOIN classes cl ON cl.id = s.class_id
          WHERE s.id = ?`
       )
-      .get(req.user.student_id);
+      .get(activeUser.student_id);
   }
-  res.json({ user: req.user, coach, student });
+  res.json({ user: activeUser, coach, student });
 });
 
 router.post("/change-password", requireAuth, (req, res) => {

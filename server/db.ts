@@ -104,7 +104,12 @@ function initSchema(db: DatabaseSync): void {
       name TEXT NOT NULL,
       phone TEXT NOT NULL DEFAULT '',
       specialty TEXT NOT NULL DEFAULT '',
+      gender TEXT NOT NULL DEFAULT '',
+      birth_place TEXT NOT NULL DEFAULT '',
+      birth_date TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
       assigned_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+      photo_data TEXT NOT NULL DEFAULT '',
       session_rate INTEGER NOT NULL DEFAULT 100000,
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -354,6 +359,11 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "registrations", "training_location", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "student_photo", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "coaches", "session_rate", "INTEGER NOT NULL DEFAULT 100000");
+  addColumnIfMissing(db, "coaches", "photo_data", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coaches", "gender", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coaches", "birth_place", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coaches", "birth_date", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coaches", "address", "TEXT NOT NULL DEFAULT ''");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db

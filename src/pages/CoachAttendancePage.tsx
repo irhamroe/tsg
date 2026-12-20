@@ -589,9 +589,9 @@ export function CoachAttendancePage({ user }: { user: User }) {
             <div className="-mt-9 grid grid-cols-1 gap-4 px-4 sm:px-6 lg:grid-cols-12">
               {/* Kartu Profil Pelatih */}
               <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5">
-                {myDraft.photo_data ? (
+                {myRow.coach_photo ? (
                   <img
-                    src={myDraft.photo_data}
+                    src={myRow.coach_photo}
                     alt={myRow.coach_name}
                     className="h-16 w-16 shrink-0 rounded-full border-2 border-blue-200 object-cover"
                   />

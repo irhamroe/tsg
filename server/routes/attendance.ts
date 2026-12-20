@@ -230,6 +230,7 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
         c.name as coach_name,
         c.phone,
         c.specialty,
+        c.photo_data as coach_photo,
         c.assigned_class_id,
         cl.name as assigned_class_name,
         ca.id as attendance_id,

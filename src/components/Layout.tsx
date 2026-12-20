@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Trophy,
   UserCheck,
+  UserCog,
   Users,
   Wallet,
   Waves,
@@ -43,6 +44,7 @@ export type NavPage =
   | "competitions"
   | "students"
   | "coaches"
+  | "coach-profile"
   | "users"
   | "classes"
   | "parent-portal";
@@ -104,7 +106,15 @@ export function Layout({
       label: "Dashboard",
       icon: LayoutDashboard,
       iconColor: "text-blue-700",
-      roles: ["admin", "coach"],
+      roles: ["admin"],
+    },
+    {
+      kind: "item",
+      id: "coach-profile",
+      label: "Profil Saya",
+      icon: UserCog,
+      iconColor: "text-indigo-700",
+      roles: ["coach"],
     },
     {
       kind: "group",

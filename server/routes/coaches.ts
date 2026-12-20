@@ -33,6 +33,96 @@ router.get("/", (_req, res) => {
   res.json({ coaches: rows });
 });
 
+router.get("/me", requireRole("coach"), (req, res) => {
+  if (!req.user?.coach_id) {
+    res.status(404).json({ error: "Profil pelatih tidak terhubung ke akun ini" });
+    return;
+  }
+  const db = getDb();
+  const coach = db
+    .prepare(
+      `SELECT c.*, cl.name as assigned_class_name,
+        u.id as user_id, u.username as login_username, u.active as login_active
+       FROM coaches c
+       LEFT JOIN classes cl ON cl.id = c.assigned_class_id
+       LEFT JOIN users u ON u.coach_id = c.id AND u.role = 'coach'
+       WHERE c.id = ?`
+    )
+    .get(req.user.coach_id);
+  if (!coach) {
+    res.status(404).json({ error: "Data pelatih tidak ditemukan" });
+    return;
+  }
+  res.json({ coach });
+});
+
+router.put("/me", requireRole("coach"), (req, res) => {
+  if (!req.user?.coach_id) {
+    res.status(404).json({ error: "Profil pelatih tidak terhubung ke akun ini" });
+    return;
+  }
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT * FROM coaches WHERE id = ?")
+    .get(req.user.coach_id) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: "Data pelatih tidak ditemukan" });
+    return;
+  }
+
+  const { name, phone, specialty, gender, birth_place, birth_date, address, photo_data } =
+    req.body ?? {};
+
+  const nextName =
+    typeof name === "string" && name.trim() ? name.trim() : String(existing.name ?? "");
+  if (!nextName) {
+    res.status(400).json({ error: "Nama lengkap wajib diisi" });
+    return;
+  }
+  const nextGender =
+    gender === "L" || gender === "P" || gender === ""
+      ? gender
+      : String(existing.gender ?? "");
+
+  db.exec("BEGIN");
+  try {
+    db.prepare(
+      `UPDATE coaches
+       SET name = ?, phone = ?, specialty = ?, gender = ?, birth_place = ?, birth_date = ?, address = ?, photo_data = ?
+       WHERE id = ?`
+    ).run(
+      nextName,
+      phone !== undefined ? String(phone).trim() : String(existing.phone ?? ""),
+      specialty !== undefined ? String(specialty).trim() : String(existing.specialty ?? ""),
+      gender !== undefined ? nextGender : String(existing.gender ?? ""),
+      birth_place !== undefined ? String(birth_place).trim() : String(existing.birth_place ?? ""),
+      birth_date !== undefined ? String(birth_date).trim() : String(existing.birth_date ?? ""),
+      address !== undefined ? String(address).trim() : String(existing.address ?? ""),
+      photo_data !== undefined ? String(photo_data) : String(existing.photo_data ?? ""),
+      req.user.coach_id
+    );
+
+    db.prepare("UPDATE users SET name = ? WHERE id = ?").run(nextName, req.user.id);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  const updated = db
+    .prepare(
+      `SELECT c.*, cl.name as assigned_class_name,
+        u.id as user_id, u.username as login_username, u.active as login_active
+       FROM coaches c
+       LEFT JOIN classes cl ON cl.id = c.assigned_class_id
+       LEFT JOIN users u ON u.coach_id = c.id AND u.role = 'coach'
+       WHERE c.id = ?`
+    )
+    .get(req.user.coach_id);
+
+  res.json({ coach: updated });
+});
+
 router.post("/", requireRole("admin"), (req, res) => {
   const {
     code,
@@ -40,6 +130,7 @@ router.post("/", requireRole("admin"), (req, res) => {
     phone,
     specialty,
     assigned_class_id,
+    photo_data,
     login_username,
     login_password,
   } = req.body as {
@@ -48,6 +139,7 @@ router.post("/", requireRole("admin"), (req, res) => {
     phone?: string;
     specialty?: string;
     assigned_class_id?: number | null;
+    photo_data?: string;
     login_username?: string;
     login_password?: string;
   };
@@ -70,15 +162,16 @@ router.post("/", requireRole("admin"), (req, res) => {
   try {
     const result = db
       .prepare(
-        `INSERT INTO coaches (code, name, phone, specialty, assigned_class_id)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO coaches (code, name, phone, specialty, assigned_class_id, photo_data)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
       .run(
         finalCode,
         name.trim(),
         (phone || "").trim(),
         (specialty || "").trim(),
-        assigned_class_id ? Number(assigned_class_id) : null
+        assigned_class_id ? Number(assigned_class_id) : null,
+        (photo_data || "").trim()
       );
     const coachId = Number(result.lastInsertRowid);
 
@@ -129,6 +222,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
     phone,
     specialty,
     assigned_class_id,
+    photo_data,
     active,
     login_username,
     login_password,
@@ -138,6 +232,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
     phone?: string;
     specialty?: string;
     assigned_class_id?: number | null;
+    photo_data?: string;
     active?: boolean | number;
     login_username?: string;
     login_password?: string;
@@ -150,8 +245,8 @@ router.put("/:id", requireRole("admin"), (req, res) => {
 
   const db = getDb();
   const existing = db
-    .prepare("SELECT id, code FROM coaches WHERE id = ?")
-    .get(id) as { id: number; code: string } | undefined;
+    .prepare("SELECT id, code, photo_data FROM coaches WHERE id = ?")
+    .get(id) as { id: number; code: string; photo_data: string } | undefined;
   if (!existing) {
     res.status(404).json({ error: "Pelatih tidak ditemukan." });
     return;
@@ -163,7 +258,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
   try {
     db.prepare(
       `UPDATE coaches
-       SET code = ?, name = ?, phone = ?, specialty = ?, assigned_class_id = ?, active = ?
+       SET code = ?, name = ?, phone = ?, specialty = ?, assigned_class_id = ?, photo_data = ?, active = ?
        WHERE id = ?`
     ).run(
       code?.trim() || existing.code,
@@ -171,6 +266,7 @@ router.put("/:id", requireRole("admin"), (req, res) => {
       (phone || "").trim(),
       (specialty || "").trim(),
       assigned_class_id ? Number(assigned_class_id) : null,
+      photo_data !== undefined ? photo_data.trim() : existing.photo_data,
       isActive,
       id
     );

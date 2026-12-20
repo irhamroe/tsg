@@ -17,6 +17,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { CompetitionsPage } from "./pages/CompetitionsPage";
 import { StudentsPage } from "./pages/StudentsPage";
 import { CoachesPage } from "./pages/CoachesPage";
+import { CoachProfilePage } from "./pages/CoachProfilePage";
 import { ClassesPage } from "./pages/ClassesPage";
 import { ParentPortalPage } from "./pages/ParentPortalPage";
 import { UsersAdminPage } from "./pages/UsersAdminPage";
@@ -162,7 +163,8 @@ function AppContent() {
     safePage = "parent-portal";
   } else if (
     user.role === "coach" &&
-    (page === "cms" ||
+    (page === "dashboard" ||
+      page === "cms" ||
       page === "news" ||
       page === "registrations-settings" ||
       page === "registrations-list" ||
@@ -173,7 +175,7 @@ function AppContent() {
       page === "classes" ||
       page === "parent-portal")
   ) {
-    safePage = "dashboard";
+    safePage = "coach-attendance";
   }
 
   return (
@@ -210,6 +212,14 @@ function AppContent() {
       {safePage === "competitions" && <CompetitionsPage user={user} />}
       {safePage === "students" && <StudentsPage user={user} />}
       {safePage === "coaches" && <CoachesPage />}
+      {safePage === "coach-profile" && (
+        <CoachProfilePage
+          user={user}
+          onProfileSaved={(updatedName) =>
+            setUser((prev) => (prev ? { ...prev, name: updatedName } : prev))
+          }
+        />
+      )}
       {safePage === "users" && <UsersAdminPage currentUser={user} />}
       {safePage === "classes" && <ClassesPage />}
     </Layout>

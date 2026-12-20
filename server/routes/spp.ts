@@ -77,6 +77,7 @@ router.get("/", (req, res) => {
     )
     .all(...params) as Array<{
     amount: number;
+    discount_amount?: number;
     paid_amount: number;
     status: string;
   }>;
@@ -84,6 +85,7 @@ router.get("/", (req, res) => {
   const summary = {
     total_bills: rows.length,
     total_amount: 0,
+    total_discount: 0,
     total_paid: 0,
     total_outstanding: 0,
     lunas_count: 0,
@@ -93,6 +95,7 @@ router.get("/", (req, res) => {
 
   for (const r of rows) {
     summary.total_amount += r.amount;
+    summary.total_discount += Number(r.discount_amount ?? 0);
     summary.total_paid += r.paid_amount;
     summary.total_outstanding += Math.max(0, r.amount - r.paid_amount);
     if (r.status === "lunas") summary.lunas_count++;
@@ -103,10 +106,91 @@ router.get("/", (req, res) => {
   res.json({ month, summary, payments: rows });
 });
 
+router.get("/preview", (req, res) => {
+  const month = ((req.query.month as string) || currentMonth()).trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    res.status(400).json({ error: "Format bulan tagihan harus YYYY-MM." });
+    return;
+  }
+
+  const classId = req.query.class_id as string | undefined;
+  const db = getDb();
+  const conditions = ["s.active = 1", "s.membership_status IN ('aktif', 'cuti')"];
+  const params: Array<number> = [];
+  if (classId && classId !== "all") {
+    conditions.push("s.class_id = ?");
+    params.push(Number(classId));
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT
+        s.id as student_id,
+        s.nis,
+        s.name as student_name,
+        s.class_id,
+        c.name as class_name,
+        s.membership_status,
+        c.monthly_fee,
+        c.leave_fee,
+        p.id as existing_payment_id,
+        p.invoice_no as existing_invoice_no,
+        p.discount_amount as existing_discount_amount,
+        p.amount as existing_amount,
+        p.status as existing_status
+       FROM students s
+       JOIN classes c ON c.id = s.class_id
+       LEFT JOIN spp_payments p ON p.student_id = s.id AND p.billing_month = ?
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY s.name ASC`
+    )
+    .all(month, ...params) as Array<{
+    student_id: number;
+    nis: string;
+    student_name: string;
+    class_id: number;
+    class_name: string;
+    membership_status: "aktif" | "cuti";
+    monthly_fee: number;
+    leave_fee: number;
+    existing_payment_id: number | null;
+    existing_invoice_no: string | null;
+    existing_discount_amount: number | null;
+    existing_amount: number | null;
+    existing_status: string | null;
+  }>;
+
+  const items = rows.map((row) => {
+    const isCuti = row.membership_status === "cuti";
+    return {
+      student_id: row.student_id,
+      nis: row.nis,
+      student_name: row.student_name,
+      class_id: row.class_id,
+      class_name: row.class_name,
+      membership_status: row.membership_status,
+      bill_type: isCuti ? ("cuti" as const) : ("reguler" as const),
+      base_amount: isCuti ? row.leave_fee : row.monthly_fee,
+      already_generated: Boolean(row.existing_payment_id),
+      existing_invoice_no: row.existing_invoice_no,
+      existing_discount_amount: row.existing_discount_amount ?? 0,
+      existing_amount: row.existing_amount,
+      existing_status: row.existing_status,
+    };
+  });
+
+  res.json({ month, items });
+});
+
 router.post("/generate", (req, res) => {
-  const { billing_month, class_id } = req.body as {
+  const { billing_month, class_id, items } = req.body as {
     billing_month?: string;
     class_id?: number | "all";
+    items?: Array<{
+      student_id: number;
+      discount_amount?: number;
+      notes?: string;
+    }>;
   };
 
   const month = billing_month?.trim() || currentMonth();
@@ -139,14 +223,29 @@ router.post("/generate", (req, res) => {
     leave_fee: number;
   }>;
 
+  const customItemMap = new Map<
+    number,
+    { discount_amount: number; notes: string }
+  >();
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      const sid = Number(item?.student_id);
+      if (!Number.isFinite(sid) || sid <= 0) continue;
+      customItemMap.set(sid, {
+        discount_amount: Math.max(0, Math.round(Number(item.discount_amount ?? 0) || 0)),
+        notes: typeof item.notes === "string" ? item.notes.trim() : "",
+      });
+    }
+  }
+
   const monthCompact = month.replace("-", "");
   const checkExisting = db.prepare(
     "SELECT id FROM spp_payments WHERE student_id = ? AND billing_month = ?"
   );
   const insertStmt = db.prepare(
     `INSERT INTO spp_payments
-     (invoice_no, student_id, class_id, billing_month, bill_type, amount, paid_amount, status, notes, recorded_by)
-     VALUES (?, ?, ?, ?, ?, ?, 0, 'belum_lunas', ?, ?)`
+     (invoice_no, student_id, class_id, billing_month, bill_type, base_amount, discount_amount, amount, paid_amount, status, notes, recorded_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
   );
 
   let createdCount = 0;
@@ -158,6 +257,9 @@ router.post("/generate", (req, res) => {
     let seqNum = Number(nextSeqStr.slice(`INV-${monthCompact}-`.length));
 
     for (const st of students) {
+      if (Array.isArray(items) && !customItemMap.has(st.student_id)) {
+        continue;
+      }
       const exists = checkExisting.get(st.student_id, month);
       if (exists) {
         skippedCount++;
@@ -167,8 +269,24 @@ router.post("/generate", (req, res) => {
       seqNum++;
       const isCuti = st.membership_status === "cuti";
       const billType = isCuti ? "cuti" : "reguler";
-      const amount = isCuti ? st.leave_fee : st.monthly_fee;
-      const note = isCuti ? "Tagihan Charge Cuti sesuai kebijakan kelas" : "";
+      const baseAmount = isCuti ? st.leave_fee : st.monthly_fee;
+      const custom = customItemMap.get(st.student_id);
+      const discountAmount = custom
+        ? Math.min(baseAmount, Math.max(0, custom.discount_amount))
+        : 0;
+      const netAmount = Math.max(0, baseAmount - discountAmount);
+      const status = netAmount === 0 ? "lunas" : "belum_lunas";
+      const noteParts: string[] = [];
+      if (isCuti) noteParts.push("Tagihan Charge Cuti sesuai kebijakan kelas");
+      if (discountAmount > 0) {
+        noteParts.push(
+          custom?.notes
+            ? `Diskon SPP: ${custom.notes}`
+            : "Mendapat potongan/diskon SPP"
+        );
+      } else if (custom?.notes) {
+        noteParts.push(custom.notes);
+      }
 
       insertStmt.run(
         invoiceNo,
@@ -176,8 +294,11 @@ router.post("/generate", (req, res) => {
         st.class_id,
         month,
         billType,
-        amount,
-        note,
+        baseAmount,
+        discountAmount,
+        netAmount,
+        status,
+        noteParts.join(" | "),
         req.user!.id
       );
       createdCount++;

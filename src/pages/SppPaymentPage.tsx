@@ -26,11 +26,31 @@ import { useAppAlert } from "../components/ModernAlertProvider";
 interface SppSummary {
   total_bills: number;
   total_amount: number;
+  total_discount?: number;
   total_paid: number;
   total_outstanding: number;
   lunas_count: number;
   sebagian_count: number;
   belum_lunas_count: number;
+}
+
+interface PreviewDraftItem {
+  student_id: number;
+  nis: string;
+  student_name: string;
+  class_id: number;
+  class_name: string;
+  membership_status: "aktif" | "cuti";
+  bill_type: "reguler" | "cuti";
+  base_amount: number;
+  already_generated: boolean;
+  existing_invoice_no: string | null;
+  existing_discount_amount: number;
+  existing_amount: number | null;
+  existing_status: string | null;
+  selected: boolean;
+  discount_amount: string;
+  notes: string;
 }
 
 export function SppPaymentPage() {
@@ -44,6 +64,11 @@ export function SppPaymentPage() {
   const [summary, setSummary] = useState<SppSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewSearch, setPreviewSearch] = useState("");
+  const [previewClassFilter, setPreviewClassFilter] = useState("all");
+  const [previewItems, setPreviewItems] = useState<PreviewDraftItem[]>([]);
 
   const [payModalItem, setPayModalItem] = useState<SppPayment | null>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -82,7 +107,56 @@ export function SppPaymentPage() {
     loadPayments();
   }, [loadPayments]);
 
+  async function openGenerateModal(targetClass = classFilter) {
+    setShowGenerateModal(true);
+    setLoadingPreview(true);
+    setPreviewClassFilter(targetClass);
+    setPreviewSearch("");
+    try {
+      const qs = new URLSearchParams({
+        month,
+        class_id: targetClass,
+      });
+      const res = await apiFetch<{
+        month: string;
+        items: Array<Omit<PreviewDraftItem, "selected" | "discount_amount" | "notes">>;
+      }>(`/api/spp/preview?${qs.toString()}`);
+      setPreviewItems(
+        res.items.map((item) => ({
+          ...item,
+          selected: !item.already_generated,
+          discount_amount: item.already_generated
+            ? String(item.existing_discount_amount || 0)
+            : "",
+          notes: "",
+        }))
+      );
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Gagal memuat daftar siswa untuk penerbitan invoice.",
+      });
+      setShowGenerateModal(false);
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
+
   async function handleGenerateBills() {
+    const selected = previewItems.filter(
+      (item) => item.selected && !item.already_generated
+    );
+    if (selected.length === 0) {
+      setToast({
+        type: "err",
+        text: "Pilih minimal satu siswa yang belum memiliki invoice.",
+      });
+      return;
+    }
+
     setGenerating(true);
     setToast(null);
     try {
@@ -93,19 +167,29 @@ export function SppPaymentPage() {
         method: "POST",
         body: JSON.stringify({
           billing_month: month,
-          class_id: classFilter === "all" ? "all" : Number(classFilter),
+          class_id:
+            previewClassFilter === "all" ? "all" : Number(previewClassFilter),
+          items: selected.map((item) => ({
+            student_id: item.student_id,
+            discount_amount: Math.min(
+              item.base_amount,
+              Math.max(0, Math.round(Number(item.discount_amount) || 0))
+            ),
+            notes: item.notes.trim(),
+          })),
         }),
       });
+      setShowGenerateModal(false);
       setToast({
         type: "ok",
-        text: `Tagihan ${formatMonthIndo(month)}: ${res.created_count} tagihan baru dibuat (otomatis memperhitungkan Charge Cuti), ${res.skipped_count} sudah ada.`,
+        text: `Invoice ${formatMonthIndo(month)}: ${res.created_count} invoice diterbitkan (dengan diskon & Charge Cuti), ${res.skipped_count} dilewati.`,
       });
       await loadPayments();
     } catch (err) {
       setToast({
         type: "err",
         text:
-          err instanceof ApiError ? err.message : "Gagal membuat tagihan SPP.",
+          err instanceof ApiError ? err.message : "Gagal menerbitkan invoice SPP.",
       });
     } finally {
       setGenerating(false);
@@ -202,14 +286,12 @@ export function SppPaymentPage() {
 
         <button
           type="button"
-          onClick={handleGenerateBills}
+          onClick={() => openGenerateModal(classFilter)}
           disabled={generating}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
         >
           <FilePlus2 className="h-4 w-4" />
-          {generating
-            ? "Membuat Tagihan..."
-            : `Generate Tagihan ${formatMonthIndo(month)}`}
+          Terbitkan Invoice {formatMonthIndo(month)}
         </button>
       </div>
 
@@ -369,6 +451,7 @@ export function SppPaymentPage() {
               <th className="px-4 py-3">Invoice / Kuitansi</th>
               <th className="px-4 py-3">Siswa</th>
               <th className="px-4 py-3">Kelas & Jenis</th>
+              <th className="px-4 py-3 text-right">Diskon</th>
               <th className="px-4 py-3 text-right">Tagihan</th>
               <th className="px-4 py-3 text-right">Terbayar</th>
               <th className="px-4 py-3 text-center">Status</th>
@@ -378,13 +461,13 @@ export function SppPaymentPage() {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-500">
+                <td colSpan={8} className="p-8 text-center text-slate-500">
                   Memuat data tagihan SPP...
                 </td>
               </tr>
             ) : payments.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-500">
+                <td colSpan={8} className="p-8 text-center text-slate-500">
                   Belum ada tagihan SPP untuk periode {formatMonthIndo(month)}.
                 </td>
               </tr>
@@ -421,8 +504,25 @@ export function SppPaymentPage() {
                         </span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      {(item.discount_amount ?? 0) > 0 ? (
+                        <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
+                          -{formatRupiah(item.discount_amount ?? 0)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-400">-</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900">
                       {formatRupiah(item.amount)}
+                      {(item.discount_amount ?? 0) > 0 && (
+                        <p className="text-[11px] font-normal text-slate-400 line-through">
+                          {formatRupiah(
+                            item.base_amount ||
+                              item.amount + (item.discount_amount ?? 0)
+                          )}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <p className="font-bold text-emerald-700">
@@ -597,6 +697,320 @@ export function SppPaymentPage() {
         payment={receiptItem}
         onClose={() => setReceiptItem(null)}
       />
+
+      {showGenerateModal && (() => {
+        const filteredDrafts = previewItems.filter((item) => {
+          const q = previewSearch.trim().toLowerCase();
+          if (!q) return true;
+          return (
+            item.student_name.toLowerCase().includes(q) ||
+            item.nis.toLowerCase().includes(q) ||
+            item.class_name.toLowerCase().includes(q)
+          );
+        });
+        const pendingItems = previewItems.filter((item) => !item.already_generated);
+        const selectedItems = pendingItems.filter((item) => item.selected);
+        const totalBaseSelected = selectedItems.reduce(
+          (sum, item) => sum + item.base_amount,
+          0
+        );
+        const totalDiscountSelected = selectedItems.reduce(
+          (sum, item) =>
+            sum +
+            Math.min(
+              item.base_amount,
+              Math.max(0, Math.round(Number(item.discount_amount) || 0))
+            ),
+          0
+        );
+        const totalNetSelected = Math.max(
+          0,
+          totalBaseSelected - totalDiscountSelected
+        );
+        const allPendingChecked =
+          pendingItems.length > 0 && pendingItems.every((item) => item.selected);
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Atur Diskon &amp; Terbitkan Invoice SPP — {formatMonthIndo(month)}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Isi nominal diskon/potongan per siswa sebelum invoice diterbitkan.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowGenerateModal(false)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                  aria-label="Tutup"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/70 px-6 py-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                    Filter Kelas
+                  </label>
+                  <select
+                    value={previewClassFilter}
+                    onChange={(e) => openGenerateModal(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-blue-600"
+                  >
+                    <option value="all">Semua Kelas</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-500">
+                    Cari Siswa (Nama / NIA)
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={previewSearch}
+                      onChange={(e) => setPreviewSearch(e.target.value)}
+                      placeholder="Ketik nama atau NIA atlet..."
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-auto">
+                {loadingPreview ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    Memuat daftar siswa &amp; tarif kelas...
+                  </div>
+                ) : filteredDrafts.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    Tidak ada siswa aktif/cuti yang cocok dengan filter.
+                  </div>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-[11px] font-bold uppercase text-slate-600">
+                      <tr>
+                        <th className="px-4 py-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={allPendingChecked}
+                            disabled={pendingItems.length === 0}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setPreviewItems((prev) =>
+                                prev.map((it) =>
+                                  it.already_generated
+                                    ? it
+                                    : { ...it, selected: checked }
+                                )
+                              );
+                            }}
+                            aria-label="Pilih semua siswa"
+                            className="h-4 w-4 rounded border-slate-300 text-blue-600 cursor-pointer"
+                          />
+                        </th>
+                        <th className="px-3 py-3">Siswa</th>
+                        <th className="px-3 py-3">Kelas &amp; Jenis</th>
+                        <th className="px-3 py-3 text-right">Tarif Dasar</th>
+                        <th className="px-3 py-3 text-right">Diskon (Rp)</th>
+                        <th className="px-3 py-3 text-right">Tagihan Net</th>
+                        <th className="px-4 py-3">Keterangan Diskon</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredDrafts.map((item) => {
+                        const rawDiscount = Math.round(
+                          Number(item.discount_amount) || 0
+                        );
+                        const discount = Math.min(
+                          item.base_amount,
+                          Math.max(0, rawDiscount)
+                        );
+                        const netAmount = item.already_generated
+                          ? item.existing_amount ?? 0
+                          : Math.max(0, item.base_amount - discount);
+
+                        return (
+                          <tr
+                            key={item.student_id}
+                            className={
+                              item.already_generated
+                                ? "bg-slate-50/70 text-slate-400"
+                                : "hover:bg-blue-50/30"
+                            }
+                          >
+                            <td className="px-4 py-2.5 text-center">
+                              <input
+                                type="checkbox"
+                                checked={item.selected}
+                                disabled={item.already_generated}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setPreviewItems((prev) =>
+                                    prev.map((p) =>
+                                      p.student_id === item.student_id
+                                        ? { ...p, selected: checked }
+                                        : p
+                                    )
+                                  );
+                                }}
+                                aria-label={`Pilih ${item.student_name}`}
+                                className="h-4 w-4 rounded border-slate-300 text-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                              />
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <p className="font-bold text-slate-900">
+                                {item.student_name}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {item.nis}
+                              </p>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span className="rounded bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
+                                {item.class_name}
+                              </span>
+                              {item.bill_type === "cuti" && (
+                                <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Cuti
+                                </span>
+                              )}
+                              {item.already_generated && (
+                                <p className="mt-1 font-mono text-[10px] font-bold text-emerald-700">
+                                  Sudah Terbit ({item.existing_invoice_no})
+                                </p>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-medium text-slate-700">
+                              {formatRupiah(item.base_amount)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              {item.already_generated ? (
+                                <span className="font-semibold text-slate-500">
+                                  {discount > 0 ? formatRupiah(discount) : "-"}
+                                </span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={item.base_amount}
+                                  step={1000}
+                                  value={item.discount_amount}
+                                  placeholder="0"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setPreviewItems((prev) =>
+                                      prev.map((p) =>
+                                        p.student_id === item.student_id
+                                          ? {
+                                              ...p,
+                                              discount_amount: val,
+                                              selected: true,
+                                            }
+                                          : p
+                                      )
+                                    );
+                                  }}
+                                  aria-label={`Diskon SPP ${item.student_name}`}
+                                  className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-right font-bold text-slate-900 outline-none focus:border-blue-600"
+                                />
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-extrabold text-slate-900">
+                              {formatRupiah(netAmount)}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {item.already_generated ? (
+                                <span className="text-[11px] text-slate-400">
+                                  -
+                                </span>
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={item.notes}
+                                  placeholder="Misal: Diskon prestasi / saudara"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setPreviewItems((prev) =>
+                                      prev.map((p) =>
+                                        p.student_id === item.student_id
+                                          ? { ...p, notes: val }
+                                          : p
+                                      )
+                                    );
+                                  }}
+                                  className="w-full min-w-[150px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-600"
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+                  <span className="text-slate-600">
+                    Dipilih:{" "}
+                    <strong className="text-slate-900">
+                      {selectedItems.length} siswa
+                    </strong>
+                  </span>
+                  <span className="text-slate-600">
+                    Tarif Dasar:{" "}
+                    <strong className="text-slate-900">
+                      {formatRupiah(totalBaseSelected)}
+                    </strong>
+                  </span>
+                  <span className="text-amber-700">
+                    Total Diskon:{" "}
+                    <strong>-{formatRupiah(totalDiscountSelected)}</strong>
+                  </span>
+                  <span className="text-blue-700">
+                    Total Tagihan:{" "}
+                    <strong className="text-sm font-extrabold">
+                      {formatRupiah(totalNetSelected)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowGenerateModal(false)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateBills}
+                    disabled={generating || selectedItems.length === 0}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    <FilePlus2 className="h-4 w-4" />
+                    {generating
+                      ? "Menerbitkan..."
+                      : `Terbitkan ${selectedItems.length} Invoice`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

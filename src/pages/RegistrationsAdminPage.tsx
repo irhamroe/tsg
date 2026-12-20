@@ -1597,8 +1597,11 @@ export function RegistrationsAdminPage({
             </div>
             <p className="mt-1 text-xs text-slate-500">
               Data <strong>{approveItem.full_name}</strong> akan langsung
-              dimasukkan ke Data Atlet lengkap dengan NIA sesuai nomor
-              pendaftaran ({approveItem.reg_no}).
+              dimasukkan ke Data Atlet dengan NIA{" "}
+              <strong className="font-mono text-slate-800">
+                {approveItem.reg_no.replace(/^REG-?/i, "")}
+              </strong>{" "}
+              (dari nomor pendaftaran {approveItem.reg_no}).
             </p>
             <form onSubmit={handleApprove} className="mt-4 space-y-3.5">
               <div>

@@ -100,9 +100,34 @@ export function ReceiptModal({ payment, onClose }: ReceiptModalProps) {
           </div>
 
           <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-center justify-between text-sm">
+            {(payment.discount_amount ?? 0) > 0 && (
+              <>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-600">
+                    {payment.bill_type === "cuti"
+                      ? "Tarif Dasar Charge Cuti"
+                      : "Tarif Dasar SPP Bulanan"}
+                  </span>
+                  <span className="font-medium text-slate-700">
+                    {formatRupiah(
+                      payment.base_amount ||
+                        payment.amount + (payment.discount_amount ?? 0)
+                    )}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-sm">
+                  <span className="text-slate-600">Diskon / Potongan SPP</span>
+                  <span className="font-semibold text-amber-700">
+                    - {formatRupiah(payment.discount_amount ?? 0)}
+                  </span>
+                </div>
+              </>
+            )}
+            <div className={`flex items-center justify-between text-sm ${(payment.discount_amount ?? 0) > 0 ? "mt-2 border-t border-slate-200 pt-2" : ""}`}>
               <span className="text-slate-600">
-                {payment.bill_type === "cuti"
+                {(payment.discount_amount ?? 0) > 0
+                  ? "Total Tagihan Setelah Diskon"
+                  : payment.bill_type === "cuti"
                   ? "Tarif Charge Cuti"
                   : "Tarif SPP Bulanan"}
               </span>

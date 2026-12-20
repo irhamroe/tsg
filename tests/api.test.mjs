@@ -114,6 +114,7 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
 
     const studentsRes = await request("GET", "/api/students", null, adminToken);
     assert.equal(studentsRes.data.students.length, 175);
+    assert.ok(studentsRes.data.students.every((s) => !/^TSG/i.test(s.nis)));
     assert.equal(
       studentsRes.data.students.filter((s) => s.training_location === "Hotel Bwalk").length,
       19
@@ -197,6 +198,54 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.ok(leaveBill);
     assert.equal(leaveBill.bill_type, "cuti");
     assert.equal(leaveBill.amount, pemulaStu.leave_fee);
+
+    // Pre-invoice preview & discount generation for 2027-03
+    const previewRes = await request(
+      "GET",
+      "/api/spp/preview?month=2027-03",
+      null,
+      adminToken
+    );
+    assert.equal(previewRes.status, 200);
+    const previewTarget = previewRes.data.items.find(
+      (i) => i.student_id === pemulaStu.id
+    );
+    assert.ok(previewTarget);
+    assert.equal(previewTarget.already_generated, false);
+    assert.ok(previewTarget.base_amount >= 50000);
+
+    const genDiscount = await request(
+      "POST",
+      "/api/spp/generate",
+      {
+        billing_month: "2027-03",
+        items: [
+          {
+            student_id: pemulaStu.id,
+            discount_amount: 15000,
+            notes: "Beasiswa Atlet",
+          },
+        ],
+      },
+      adminToken
+    );
+    assert.equal(genDiscount.status, 200);
+    assert.equal(genDiscount.data.created_count, 1);
+
+    const sppDiscountList = await request(
+      "GET",
+      "/api/spp?month=2027-03",
+      null,
+      adminToken
+    );
+    const discountedBill = sppDiscountList.data.payments.find(
+      (x) => x.student_id === pemulaStu.id
+    );
+    assert.ok(discountedBill);
+    assert.equal(discountedBill.base_amount, previewTarget.base_amount);
+    assert.equal(discountedBill.discount_amount, 15000);
+    assert.equal(discountedBill.amount, previewTarget.base_amount - 15000);
+    assert.match(discountedBill.notes, /Beasiswa Atlet/);
   });
 
   it("requires documentation photo for coach attendance and allows coach reports & competitions", async () => {
@@ -503,7 +552,11 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       adminToken
     );
     assert.equal(approve.status, 200);
-    assert.equal(approve.data.nis, submit.data.registration.reg_no);
+    assert.equal(
+      approve.data.nis,
+      submit.data.registration.reg_no.replace(/^REG-?/i, "")
+    );
+    assert.match(approve.data.nis, /^\d{6}-\d{4}$/);
 
     // Admin closes registration & updates announcement -> public site reflects it & submit returns 403
     const closeSet = await request(
@@ -604,6 +657,10 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
         sessions_count: 5,
         rate_per_session: 120000,
         bonus: 50000,
+        kord_pemula: 100000,
+        kord_prestasi: 150000,
+        pendamping_fisik_prestasi: 75000,
+        konsumsi_sabtu_minggu: 40000,
         deduction: 0,
         status: "dibayar",
         notes: "Test transfer",
@@ -614,7 +671,11 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     const updated = payH.data.items.find(
       (i) => i.coach_id === firstCoach.coach_id
     );
-    assert.equal(updated.total_amount, 650000);
+    assert.equal(updated.kord_pemula, 100000);
+    assert.equal(updated.kord_prestasi, 150000);
+    assert.equal(updated.pendamping_fisik_prestasi, 75000);
+    assert.equal(updated.konsumsi_sabtu_minggu, 40000);
+    assert.equal(updated.total_amount, 1015000);
     assert.equal(updated.status, "dibayar");
   });
 

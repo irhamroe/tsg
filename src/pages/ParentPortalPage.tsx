@@ -506,6 +506,11 @@ export function ParentPortalPage() {
                   <td className="px-4 py-3 font-mono text-xs">{p.invoice_no}</td>
                   <td className="px-4 py-3 text-right font-semibold">
                     {formatRupiah(p.amount)}
+                    {(p.discount_amount ?? 0) > 0 && (
+                      <p className="text-[11px] font-medium text-amber-700">
+                        Diskon -{formatRupiah(p.discount_amount ?? 0)}
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right font-bold text-emerald-700">
                     {formatRupiah(p.paid_amount)}

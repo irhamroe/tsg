@@ -197,6 +197,8 @@ export interface SppPayment {
   class_name: string;
   billing_month: string;
   bill_type?: "reguler" | "cuti";
+  base_amount?: number;
+  discount_amount?: number;
   amount: number;
   paid_amount: number;
   status: SppStatus;
@@ -458,6 +460,10 @@ export interface CoachHonorariumRow {
   sessions_count: number;
   rate_per_session: number;
   bonus: number;
+  kord_pemula: number;
+  kord_prestasi: number;
+  pendamping_fisik_prestasi: number;
+  konsumsi_sabtu_minggu: number;
   deduction: number;
   total_amount: number;
   status: "draft" | "dibayar";

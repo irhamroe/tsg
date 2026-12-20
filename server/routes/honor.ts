@@ -26,6 +26,10 @@ function getHonorRowsForMonth(month: string) {
         COALESCE(h.sessions_count, COALESCE(att.hadir_count, 0)) as sessions_count,
         COALESCE(h.rate_per_session, c.session_rate, 100000) as rate_per_session,
         COALESCE(h.bonus, 0) as bonus,
+        COALESCE(h.kord_pemula, 0) as kord_pemula,
+        COALESCE(h.kord_prestasi, 0) as kord_prestasi,
+        COALESCE(h.pendamping_fisik_prestasi, 0) as pendamping_fisik_prestasi,
+        COALESCE(h.konsumsi_sabtu_minggu, 0) as konsumsi_sabtu_minggu,
         COALESCE(h.deduction, 0) as deduction,
         COALESCE(
           h.total_amount,
@@ -84,13 +88,19 @@ router.post("/generate", (req, res) => {
     for (const c of coaches) {
       const existing = db
         .prepare(
-          "SELECT id, rate_per_session, bonus, deduction, status FROM coach_honorariums WHERE coach_id = ? AND period_month = ?"
+          `SELECT id, rate_per_session, bonus, kord_pemula, kord_prestasi,
+            pendamping_fisik_prestasi, konsumsi_sabtu_minggu, deduction, status
+           FROM coach_honorariums WHERE coach_id = ? AND period_month = ?`
         )
         .get(c.id, month) as
         | {
             id: number;
             rate_per_session: number;
             bonus: number;
+            kord_pemula: number;
+            kord_prestasi: number;
+            pendamping_fisik_prestasi: number;
+            konsumsi_sabtu_minggu: number;
             deduction: number;
             status: "draft" | "dibayar";
           }
@@ -100,14 +110,20 @@ router.post("/generate", (req, res) => {
         const total = c.hadir_count * c.session_rate;
         db.prepare(
           `INSERT INTO coach_honorariums
-            (coach_id, period_month, sessions_count, rate_per_session, bonus, deduction, total_amount, status, recorded_by)
-           VALUES (?, ?, ?, ?, 0, 0, ?, 'draft', ?)`
+            (coach_id, period_month, sessions_count, rate_per_session, bonus,
+             kord_pemula, kord_prestasi, pendamping_fisik_prestasi, konsumsi_sabtu_minggu,
+             deduction, total_amount, status, recorded_by)
+           VALUES (?, ?, ?, ?, 0, 0, 0, 0, 0, 0, ?, 'draft', ?)`
         ).run(c.id, month, c.hadir_count, c.session_rate, total, req.user!.id);
       } else if (existing.status !== "dibayar") {
         const total = Math.max(
           0,
           c.hadir_count * existing.rate_per_session +
-            existing.bonus -
+            existing.bonus +
+            (existing.kord_pemula ?? 0) +
+            (existing.kord_prestasi ?? 0) +
+            (existing.pendamping_fisik_prestasi ?? 0) +
+            (existing.konsumsi_sabtu_minggu ?? 0) -
             existing.deduction
         );
         db.prepare(
@@ -133,6 +149,10 @@ router.put("/:coachId", (req, res) => {
     sessions_count,
     rate_per_session,
     bonus,
+    kord_pemula,
+    kord_prestasi,
+    pendamping_fisik_prestasi,
+    konsumsi_sabtu_minggu,
     deduction,
     status,
     notes,
@@ -142,6 +162,10 @@ router.put("/:coachId", (req, res) => {
     sessions_count?: number;
     rate_per_session?: number;
     bonus?: number;
+    kord_pemula?: number;
+    kord_prestasi?: number;
+    pendamping_fisik_prestasi?: number;
+    konsumsi_sabtu_minggu?: number;
     deduction?: number;
     status?: "draft" | "dibayar";
     notes?: string;
@@ -152,8 +176,27 @@ router.put("/:coachId", (req, res) => {
   const sessions = Math.max(0, Math.floor(Number(sessions_count ?? 0)));
   const rate = Math.max(0, Math.floor(Number(rate_per_session ?? 100000)));
   const bonusVal = Math.max(0, Math.floor(Number(bonus ?? 0)));
+  const kordPemulaVal = Math.max(0, Math.floor(Number(kord_pemula ?? 0)));
+  const kordPrestasiVal = Math.max(0, Math.floor(Number(kord_prestasi ?? 0)));
+  const pendampingFisikVal = Math.max(
+    0,
+    Math.floor(Number(pendamping_fisik_prestasi ?? 0))
+  );
+  const konsumsiSabtuMingguVal = Math.max(
+    0,
+    Math.floor(Number(konsumsi_sabtu_minggu ?? 0))
+  );
   const deductionVal = Math.max(0, Math.floor(Number(deduction ?? 0)));
-  const total = Math.max(0, sessions * rate + bonusVal - deductionVal);
+  const total = Math.max(
+    0,
+    sessions * rate +
+      bonusVal +
+      kordPemulaVal +
+      kordPrestasiVal +
+      pendampingFisikVal +
+      konsumsiSabtuMingguVal -
+      deductionVal
+  );
   const nextStatus = status === "dibayar" ? "dibayar" : "draft";
   const paidAt =
     nextStatus === "dibayar" ? new Date().toISOString().slice(0, 10) : "";
@@ -185,13 +228,18 @@ router.put("/:coachId", (req, res) => {
         nextStatus === "dibayar" ? existing.paid_at || paidAt : "";
       db.prepare(
         `UPDATE coach_honorariums
-         SET sessions_count = ?, rate_per_session = ?, bonus = ?, deduction = ?,
-             total_amount = ?, status = ?, paid_at = ?, notes = ?, recorded_by = ?
+         SET sessions_count = ?, rate_per_session = ?, bonus = ?,
+             kord_pemula = ?, kord_prestasi = ?, pendamping_fisik_prestasi = ?, konsumsi_sabtu_minggu = ?,
+             deduction = ?, total_amount = ?, status = ?, paid_at = ?, notes = ?, recorded_by = ?
          WHERE id = ?`
       ).run(
         sessions,
         rate,
         bonusVal,
+        kordPemulaVal,
+        kordPrestasiVal,
+        pendampingFisikVal,
+        konsumsiSabtuMingguVal,
         deductionVal,
         total,
         nextStatus,
@@ -203,14 +251,20 @@ router.put("/:coachId", (req, res) => {
     } else {
       db.prepare(
         `INSERT INTO coach_honorariums
-          (coach_id, period_month, sessions_count, rate_per_session, bonus, deduction, total_amount, status, paid_at, notes, recorded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (coach_id, period_month, sessions_count, rate_per_session, bonus,
+           kord_pemula, kord_prestasi, pendamping_fisik_prestasi, konsumsi_sabtu_minggu,
+           deduction, total_amount, status, paid_at, notes, recorded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         coachId,
         month,
         sessions,
         rate,
         bonusVal,
+        kordPemulaVal,
+        kordPrestasiVal,
+        pendampingFisikVal,
+        konsumsiSabtuMingguVal,
         deductionVal,
         total,
         nextStatus,

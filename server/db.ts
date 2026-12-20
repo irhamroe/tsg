@@ -229,6 +229,8 @@ function initSchema(db: DatabaseSync): void {
       class_id INTEGER NOT NULL REFERENCES classes(id),
       billing_month TEXT NOT NULL,
       bill_type TEXT NOT NULL DEFAULT 'reguler' CHECK(bill_type IN ('reguler', 'cuti')),
+      base_amount INTEGER NOT NULL DEFAULT 0,
+      discount_amount INTEGER NOT NULL DEFAULT 0,
       amount INTEGER NOT NULL,
       paid_amount INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL CHECK(status IN ('belum_lunas', 'sebagian', 'lunas')) DEFAULT 'belum_lunas',
@@ -317,6 +319,10 @@ function initSchema(db: DatabaseSync): void {
       sessions_count INTEGER NOT NULL DEFAULT 0,
       rate_per_session INTEGER NOT NULL DEFAULT 100000,
       bonus INTEGER NOT NULL DEFAULT 0,
+      kord_pemula INTEGER NOT NULL DEFAULT 0,
+      kord_prestasi INTEGER NOT NULL DEFAULT 0,
+      pendamping_fisik_prestasi INTEGER NOT NULL DEFAULT 0,
+      konsumsi_sabtu_minggu INTEGER NOT NULL DEFAULT 0,
       deduction INTEGER NOT NULL DEFAULT 0,
       total_amount INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL CHECK(status IN ('draft', 'dibayar')) DEFAULT 'draft',
@@ -355,6 +361,8 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "coach_attendance", "check_out_photo_data", "TEXT NOT NULL DEFAULT ''");
 
   addColumnIfMissing(db, "spp_payments", "bill_type", "TEXT NOT NULL DEFAULT 'reguler'");
+  addColumnIfMissing(db, "spp_payments", "base_amount", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "spp_payments", "discount_amount", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "training_location", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "registrations", "student_photo", "TEXT NOT NULL DEFAULT ''");
@@ -364,6 +372,10 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "coaches", "birth_place", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "coaches", "birth_date", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, "coaches", "address", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coach_honorariums", "kord_pemula", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "coach_honorariums", "kord_prestasi", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "coach_honorariums", "pendamping_fisik_prestasi", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "coach_honorariums", "konsumsi_sabtu_minggu", "INTEGER NOT NULL DEFAULT 0");
 
   // Rebuild users table if it lacks student_id or 'parent' role constraint
   const userSqlRow = db
@@ -457,7 +469,7 @@ function insertExcelRoster(
   });
 
   EXCEL_ATHLETES.forEach((a, idx) => {
-    const nis = `TSG-2027-${String(idx + 1).padStart(3, "0")}`;
+    const nis = `2027-${String(idx + 1).padStart(3, "0")}`;
     const classId = a.category === "prestasi" ? cPrestasiId : cPemulaId;
     const levelName = a.category === "prestasi" ? "Prestasi" : "Pemula";
     const sid = Number(
@@ -882,6 +894,42 @@ function seedExtendedModules(db: DatabaseSync): void {
         db.exec("ROLLBACK");
         throw err;
       }
+    }
+  }
+
+  // 4c. Remove 'TSG-' / 'REG-' prefix from existing student NIA values (one-time migration)
+  const niaMigrated = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'nia_no_prefix_v1'")
+    .get() as { value: string } | undefined;
+
+  if (!niaMigrated) {
+    const prefixedStudents = db
+      .prepare(
+        "SELECT id, nis FROM students WHERE UPPER(nis) LIKE 'TSG%' OR UPPER(nis) LIKE 'REG%'"
+      )
+      .all() as Array<{ id: number; nis: string }>;
+
+    db.exec("BEGIN");
+    try {
+      const findCollision = db.prepare("SELECT id FROM students WHERE nis = ? AND id != ?");
+      const updateNis = db.prepare("UPDATE students SET nis = ? WHERE id = ?");
+
+      for (const row of prefixedStudents) {
+        const cleaned = row.nis.replace(/^(TSG|REG)-?/i, "").trim();
+        if (!cleaned || cleaned === row.nis) continue;
+        const collision = findCollision.get(cleaned, row.id) as { id: number } | undefined;
+        if (!collision) {
+          updateNis.run(cleaned, row.id);
+        }
+      }
+
+      db.prepare(
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('nia_no_prefix_v1', '1')"
+      ).run();
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
     }
   }
 

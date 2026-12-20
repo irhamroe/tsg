@@ -8,17 +8,17 @@ router.use(requireAuth);
 function generateNextNis(): string {
   const db = getDb();
   const year = new Date().getFullYear();
-  const prefix = `TSG-${year}-`;
-  const last = db
-    .prepare("SELECT nis FROM students WHERE nis LIKE ? ORDER BY id DESC LIMIT 1")
-    .get(`${prefix}%`) as { nis: string } | undefined;
+  const prefix = `${year}-`;
+  const rows = db
+    .prepare("SELECT nis FROM students WHERE nis LIKE ?")
+    .all(`${prefix}%`) as Array<{ nis: string }>;
 
-  let nextSeq = 1;
-  if (last?.nis) {
-    const tail = Number(last.nis.slice(prefix.length));
-    if (Number.isFinite(tail)) nextSeq = tail + 1;
+  let maxSeq = 0;
+  for (const row of rows) {
+    const tail = Number(row.nis.slice(prefix.length));
+    if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
   }
-  return `${prefix}${String(nextSeq).padStart(3, "0")}`;
+  return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
 }
 
 router.get("/", (req, res) => {

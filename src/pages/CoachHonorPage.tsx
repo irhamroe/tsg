@@ -27,6 +27,10 @@ export function CoachHonorPage() {
   const [sessionsCount, setSessionsCount] = useState("0");
   const [ratePerSession, setRatePerSession] = useState("100000");
   const [bonus, setBonus] = useState("0");
+  const [kordPemula, setKordPemula] = useState("0");
+  const [kordPrestasi, setKordPrestasi] = useState("0");
+  const [pendampingFisikPrestasi, setPendampingFisikPrestasi] = useState("0");
+  const [konsumsiSabtuMinggu, setKonsumsiSabtuMinggu] = useState("0");
   const [deduction, setDeduction] = useState("0");
   const [status, setStatus] = useState<"draft" | "dibayar">("draft");
   const [notes, setNotes] = useState("");
@@ -95,6 +99,10 @@ export function CoachHonorPage() {
     setSessionsCount(String(row.sessions_count));
     setRatePerSession(String(row.rate_per_session));
     setBonus(String(row.bonus));
+    setKordPemula(String(row.kord_pemula ?? 0));
+    setKordPrestasi(String(row.kord_prestasi ?? 0));
+    setPendampingFisikPrestasi(String(row.pendamping_fisik_prestasi ?? 0));
+    setKonsumsiSabtuMinggu(String(row.konsumsi_sabtu_minggu ?? 0));
     setDeduction(String(row.deduction));
     setStatus(row.status);
     setNotes(row.notes || "");
@@ -116,6 +124,10 @@ export function CoachHonorPage() {
             sessions_count: Number(sessionsCount || 0),
             rate_per_session: Number(ratePerSession || 0),
             bonus: Number(bonus || 0),
+            kord_pemula: Number(kordPemula || 0),
+            kord_prestasi: Number(kordPrestasi || 0),
+            pendamping_fisik_prestasi: Number(pendampingFisikPrestasi || 0),
+            konsumsi_sabtu_minggu: Number(konsumsiSabtuMinggu || 0),
             deduction: Number(deduction || 0),
             status,
             notes,
@@ -153,6 +165,10 @@ export function CoachHonorPage() {
             sessions_count: row.sessions_count,
             rate_per_session: row.rate_per_session,
             bonus: row.bonus,
+            kord_pemula: row.kord_pemula ?? 0,
+            kord_prestasi: row.kord_prestasi ?? 0,
+            pendamping_fisik_prestasi: row.pendamping_fisik_prestasi ?? 0,
+            konsumsi_sabtu_minggu: row.konsumsi_sabtu_minggu ?? 0,
             deduction: row.deduction,
             status: nextStatus,
             notes: row.notes,
@@ -185,7 +201,11 @@ export function CoachHonorPage() {
   const previewTotal = Math.max(
     0,
     Number(sessionsCount || 0) * Number(ratePerSession || 0) +
-      Number(bonus || 0) -
+      Number(bonus || 0) +
+      Number(kordPemula || 0) +
+      Number(kordPrestasi || 0) +
+      Number(pendampingFisikPrestasi || 0) +
+      Number(konsumsiSabtuMinggu || 0) -
       Number(deduction || 0)
   );
 
@@ -338,6 +358,10 @@ export function CoachHonorPage() {
                   <th className="px-4 py-3.5">Hadir Absensi</th>
                   <th className="px-4 py-3.5">Sesi Dihitung</th>
                   <th className="px-4 py-3.5">Tarif / Sesi</th>
+                  <th className="px-4 py-3.5">Kord Pemula</th>
+                  <th className="px-4 py-3.5">Kord Prestasi</th>
+                  <th className="px-4 py-3.5">Pendamping Fisik</th>
+                  <th className="px-4 py-3.5">Konsumsi Pagi</th>
                   <th className="px-4 py-3.5">Bonus / Potongan</th>
                   <th className="px-4 py-3.5">Total Honor</th>
                   <th className="px-4 py-3.5">Status</th>
@@ -361,6 +385,18 @@ export function CoachHonorPage() {
                     </td>
                     <td className="px-4 py-3.5 text-slate-700">
                       {formatRupiah(row.rate_per_session)}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-700">
+                      {formatRupiah(row.kord_pemula ?? 0)}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-700">
+                      {formatRupiah(row.kord_prestasi ?? 0)}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-700">
+                      {formatRupiah(row.pendamping_fisik_prestasi ?? 0)}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-700">
+                      {formatRupiah(row.konsumsi_sabtu_minggu ?? 0)}
                     </td>
                     <td className="px-4 py-3.5 text-xs">
                       <span className="text-emerald-800 font-semibold">
@@ -437,7 +473,7 @@ export function CoachHonorPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="honor-modal-title"
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
@@ -543,6 +579,77 @@ export function CoachHonorPage() {
                     step={5000}
                     value={deduction}
                     onChange={(e) => setDeduction(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#153c78] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="hn-kord-pemula"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Kord Pemula (Rp)
+                  </label>
+                  <input
+                    id="hn-kord-pemula"
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={kordPemula}
+                    onChange={(e) => setKordPemula(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#153c78] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="hn-kord-prestasi"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Kord Prestasi (Rp)
+                  </label>
+                  <input
+                    id="hn-kord-prestasi"
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={kordPrestasi}
+                    onChange={(e) => setKordPrestasi(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#153c78] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="hn-pendamping-fisik"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Pendamping Fisik Prestasi (Rp)
+                  </label>
+                  <input
+                    id="hn-pendamping-fisik"
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={pendampingFisikPrestasi}
+                    onChange={(e) => setPendampingFisikPrestasi(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#153c78] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="hn-konsumsi-weekend"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Konsumsi Sabtu/Minggu Pagi (Rp)
+                  </label>
+                  <input
+                    id="hn-konsumsi-weekend"
+                    type="number"
+                    min={0}
+                    step={5000}
+                    value={konsumsiSabtuMinggu}
+                    onChange={(e) => setKonsumsiSabtuMinggu(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#153c78] focus:outline-none"
                   />
                 </div>

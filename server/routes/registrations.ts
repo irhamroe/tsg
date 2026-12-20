@@ -34,17 +34,17 @@ function generateNextRegNo(): string {
 function generateNextNis(): string {
   const db = getDb();
   const year = new Date().getFullYear();
-  const prefix = `TSG-${year}-`;
-  const last = db
-    .prepare("SELECT nis FROM students WHERE nis LIKE ? ORDER BY id DESC LIMIT 1")
-    .get(`${prefix}%`) as { nis: string } | undefined;
+  const prefix = `${year}-`;
+  const rows = db
+    .prepare("SELECT nis FROM students WHERE nis LIKE ?")
+    .all(`${prefix}%`) as Array<{ nis: string }>;
 
-  let nextSeq = 1;
-  if (last?.nis) {
-    const tail = Number(last.nis.slice(prefix.length));
-    if (Number.isFinite(tail)) nextSeq = tail + 1;
+  let maxSeq = 0;
+  for (const row of rows) {
+    const tail = Number(row.nis.slice(prefix.length));
+    if (Number.isFinite(tail) && tail > maxSeq) maxSeq = tail;
   }
-  return `${prefix}${String(nextSeq).padStart(3, "0")}`;
+  return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
 }
 
 function calculateAgeWib(birthDateStr: string): number | null {
@@ -734,10 +734,12 @@ router.post(
       return;
     }
 
+    const niaFromRegNo = reg.reg_no.replace(/^REG-?/i, "").trim();
     const existingWithRegNo = db
       .prepare("SELECT id FROM students WHERE nis = ?")
-      .get(reg.reg_no) as { id: number } | undefined;
-    const nis = existingWithRegNo ? generateNextNis() : reg.reg_no;
+      .get(niaFromRegNo) as { id: number } | undefined;
+    const nis =
+      existingWithRegNo || !niaFromRegNo ? generateNextNis() : niaFromRegNo;
     const noteParts = [
       reg.nickname ? `Panggilan: ${reg.nickname}` : "",
       reg.birth_place ? `Tempat Lahir: ${reg.birth_place}` : "",

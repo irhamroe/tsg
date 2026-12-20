@@ -156,8 +156,10 @@ export interface CoachAttendanceRow {
   attendance_id: number | null;
   status: AttendanceStatus | null;
   check_in_time: string | null;
+  check_out_time?: string | null;
   session_topic: string | null;
   photo_data?: string | null;
+  check_out_photo_data?: string | null;
   notes: string | null;
   updated_at: string | null;
   recorded_by_name: string | null;

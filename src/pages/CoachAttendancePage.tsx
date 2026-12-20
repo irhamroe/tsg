@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  BookOpen,
   Calendar,
   Camera,
   CheckCircle2,
   Clock,
+  LogIn,
+  LogOut,
   MapPin,
   RefreshCw,
   Save,
   Users,
+  Waves,
   X,
 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
@@ -21,6 +25,7 @@ import type {
   SwimClass,
   User,
 } from "../types";
+import { BrandLogo } from "../components/BrandLogo";
 import { InlineAlert, useAppAlert } from "../components/ModernAlertProvider";
 import { AttendanceBadge } from "../components/StatusBadge";
 
@@ -31,14 +36,59 @@ const COACH_TRAINING_LOCATIONS = [
   "Lapangan bola UMM",
 ];
 
+type CameraMode = "datang" | "pulang";
+
 interface CoachDraft {
   status: AttendanceStatus | null;
   class_id: number | null;
   location: string;
   check_in_time: string;
+  check_out_time: string;
   session_topic: string;
   photo_data: string;
+  check_out_photo_data: string;
   notes: string;
+}
+
+function getLiveClockParts(now: Date): {
+  hhmm: string;
+  hhmmss: string;
+  weekday: string;
+  fullDate: string;
+} {
+  const hhmm = now.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const hhmmss = now.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+  const weekday = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+  }).format(now);
+  const fullDate = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
+  return {
+    hhmm: hhmm.replace(".", ":"),
+    hhmmss: hhmmss.replace(/\./g, ":"),
+    weekday,
+    fullDate,
+  };
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "PL";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
 export function CoachAttendancePage({ user }: { user: User }) {
@@ -56,10 +106,15 @@ export function CoachAttendancePage({ user }: { user: User }) {
   const [serverWibTime, setServerWibTime] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [nowClock, setNowClock] = useState(() => new Date());
   const isCoach = user.role === "coach";
 
-  // Live Camera Modal state for Hadir button
-  const [cameraCoachId, setCameraCoachId] = useState<number | null>(null);
+  // Live Camera Modal state for Datang / Pulang buttons
+  const [cameraState, setCameraState] = useState<{
+    coachId: number;
+    mode: CameraMode;
+  } | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
     "environment"
   );
@@ -69,6 +124,12 @@ export function CoachAttendancePage({ user }: { user: User }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fallbackCameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isCoach) return;
+    const timer = window.setInterval(() => setNowClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isCoach]);
 
   useEffect(() => {
     apiFetch<{ classes: SwimClass[] }>("/api/classes")
@@ -85,7 +146,6 @@ export function CoachAttendancePage({ user }: { user: User }) {
       }>(`/api/attendance/coaches?date=${date}`);
       setRows(res.records);
       setServerWibTime(res.server_wib_time || "");
-      const nowTime = new Date().toTimeString().slice(0, 5);
       const init: Record<number, CoachDraft> = {};
       const customFlags: Record<number, boolean> = {};
       for (const r of res.records) {
@@ -101,9 +161,11 @@ export function CoachAttendancePage({ user }: { user: User }) {
             : isCustom
             ? savedLoc
             : COACH_TRAINING_LOCATIONS[0],
-          check_in_time: r.check_in_time || nowTime,
+          check_in_time: r.check_in_time || "",
+          check_out_time: r.check_out_time || "",
           session_topic: r.session_topic || "",
           photo_data: r.photo_data || "",
+          check_out_photo_data: r.check_out_photo_data || "",
           notes: r.notes || "",
         };
       }
@@ -135,13 +197,14 @@ export function CoachAttendancePage({ user }: { user: User }) {
     setDrafts((prev) => ({
       ...prev,
       [coachId]: {
-        status: prev[coachId]?.status || "hadir",
+        status: prev[coachId]?.status || null,
         class_id: prev[coachId]?.class_id ?? null,
         location: prev[coachId]?.location || COACH_TRAINING_LOCATIONS[0],
-        check_in_time:
-          prev[coachId]?.check_in_time || new Date().toTimeString().slice(0, 5),
+        check_in_time: prev[coachId]?.check_in_time || "",
+        check_out_time: prev[coachId]?.check_out_time || "",
         session_topic: prev[coachId]?.session_topic || "",
         photo_data: prev[coachId]?.photo_data || "",
+        check_out_photo_data: prev[coachId]?.check_out_photo_data || "",
         notes: prev[coachId]?.notes || "",
         ...patch,
       },
@@ -161,12 +224,12 @@ export function CoachAttendancePage({ user }: { user: User }) {
 
   const closeCameraModal = useCallback(() => {
     stopCameraStream();
-    setCameraCoachId(null);
+    setCameraState(null);
     setCameraError("");
   }, [stopCameraStream]);
 
   useEffect(() => {
-    if (cameraCoachId === null) return;
+    if (!cameraState) return;
     let cancelled = false;
     setCameraError("");
     setCameraReady(false);
@@ -205,35 +268,47 @@ export function CoachAttendancePage({ user }: { user: User }) {
       } catch {
         if (!cancelled) {
           setCameraError(
-            "Izin kamera belum diberikan atau kamera tidak terdeteksi. Anda dapat mengambil foto lewat Kamera Perangkat."
+            "Izin kamera belum diberikan atau kamera tidak terdeteksi. Gunakan tombol Kamera Perangkat."
           );
         }
       }
     }
 
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !capturing) {
+        closeCameraModal();
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
     startCamera();
     return () => {
       cancelled = true;
+      window.removeEventListener("keydown", onKeyDown);
       stopCameraStream();
     };
-  }, [cameraCoachId, facingMode, stopCameraStream]);
+  }, [cameraState, facingMode, capturing, stopCameraStream, closeCameraModal]);
 
   async function saveAttendanceEntry(
     coachId: number,
-    entry: CoachDraft,
+    payload: {
+      class_id: number | null;
+      location: string;
+      status: AttendanceStatus;
+      attendance_type?: CameraMode;
+      check_in_time?: string;
+      check_out_time?: string;
+      session_topic: string;
+      photo_data?: string;
+      check_out_photo_data?: string;
+      notes?: string;
+    },
     successMessage: string
   ) {
-    if (!entry.status) {
+    if (!payload.location.trim()) {
       setToast({
         type: "err",
-        text: "Pilih status kehadiran terlebih dahulu.",
-      });
-      return;
-    }
-    if (!entry.location.trim()) {
-      setToast({
-        type: "err",
-        text: "Lokasi latihan wajib diisi.",
+        text: "Lokasi latihan wajib dipilih atau diisi.",
       });
       return;
     }
@@ -243,8 +318,8 @@ export function CoachAttendancePage({ user }: { user: User }) {
       await apiFetch("/api/attendance/coaches", {
         method: "POST",
         body: JSON.stringify({
-          date,
-          records: [{ coach_id: coachId, ...entry }],
+          date: isCoach ? todayYmd() : date,
+          records: [{ coach_id: coachId, ...payload }],
         }),
       });
       setToast({ type: "ok", text: successMessage });
@@ -252,27 +327,90 @@ export function CoachAttendancePage({ user }: { user: User }) {
     } catch (err) {
       setToast({
         type: "err",
-        text: err instanceof ApiError ? err.message : "Gagal menyimpan.",
+        text: err instanceof ApiError ? err.message : "Gagal menyimpan presensi.",
       });
     } finally {
       setSavingId(null);
     }
   }
 
-  function openCameraForHadir(coachId: number) {
+  function openCamera(coachId: number, mode: CameraMode) {
     const entry = drafts[coachId];
     if (entry && !entry.location.trim()) {
       setToast({
         type: "err",
-        text: "Isi lokasi latihan terlebih dahulu sebelum absen Hadir.",
+        text: "Isi lokasi latihan terlebih dahulu sebelum mengambil foto presensi.",
       });
       return;
     }
-    setCameraCoachId(coachId);
+    setCameraState({ coachId, mode });
+  }
+
+  async function submitCameraPhoto(
+    coachId: number,
+    mode: CameraMode,
+    photoData: string
+  ) {
+    const currentDraft = drafts[coachId] || {
+      status: "hadir",
+      class_id: null,
+      location: COACH_TRAINING_LOCATIONS[0],
+      check_in_time: "",
+      check_out_time: "",
+      session_topic: "",
+      photo_data: "",
+      check_out_photo_data: "",
+      notes: "",
+    };
+    const timeNow = getLiveClockParts(new Date()).hhmm;
+
+    if (mode === "datang") {
+      updateDraft(coachId, {
+        status: "hadir",
+        check_in_time: timeNow,
+        photo_data: photoData,
+      });
+      closeCameraModal();
+      await saveAttendanceEntry(
+        coachId,
+        {
+          class_id: currentDraft.class_id,
+          location: currentDraft.location,
+          status: "hadir",
+          attendance_type: "datang",
+          check_in_time: timeNow,
+          session_topic: currentDraft.session_topic,
+          photo_data: photoData,
+          notes: currentDraft.notes,
+        },
+        `Presensi Datang berhasil tercatat pukul ${timeNow} WIB.`
+      );
+    } else {
+      updateDraft(coachId, {
+        status: "hadir",
+        check_out_time: timeNow,
+        check_out_photo_data: photoData,
+      });
+      closeCameraModal();
+      await saveAttendanceEntry(
+        coachId,
+        {
+          class_id: currentDraft.class_id,
+          location: currentDraft.location,
+          status: "hadir",
+          attendance_type: "pulang",
+          check_out_time: timeNow,
+          session_topic: currentDraft.session_topic,
+          check_out_photo_data: photoData,
+          notes: currentDraft.notes,
+        },
+        `Presensi Pulang berhasil tercatat pukul ${timeNow} WIB.`
+      );
+    }
   }
 
   async function captureLivePhotoAndSubmit() {
-    if (cameraCoachId === null || !videoRef.current) return;
+    if (!cameraState || !videoRef.current) return;
     const video = videoRef.current;
     if (!video.videoWidth || !video.videoHeight) {
       setCameraError("Kamera belum siap. Tunggu sebentar lalu coba lagi.");
@@ -294,85 +432,23 @@ export function CoachAttendancePage({ user }: { user: User }) {
       }
       ctx.drawImage(video, 0, 0, w, h);
       const photoData = canvas.toDataURL("image/jpeg", 0.78);
-      const targetCoachId = cameraCoachId;
-      const currentDraft = drafts[targetCoachId] || {
-        status: "hadir",
-        class_id: null,
-        location: COACH_TRAINING_LOCATIONS[0],
-        check_in_time: new Date().toTimeString().slice(0, 5),
-        session_topic: "",
-        photo_data: "",
-        notes: "",
-      };
-      const updatedEntry: CoachDraft = {
-        ...currentDraft,
-        status: "hadir",
-        check_in_time:
-          currentDraft.check_in_time || new Date().toTimeString().slice(0, 5),
-        photo_data: photoData,
-      };
-      updateDraft(targetCoachId, updatedEntry);
-      closeCameraModal();
-      await saveAttendanceEntry(
-        targetCoachId,
-        updatedEntry,
-        "Foto berhasil diambil dan absensi Hadir otomatis tercatat."
-      );
+      await submitCameraPhoto(cameraState.coachId, cameraState.mode, photoData);
     } finally {
       setCapturing(false);
     }
   }
 
   async function handleFallbackCameraFile(file: File | undefined) {
-    if (!file || cameraCoachId === null) return;
+    if (!file || !cameraState) return;
     setCapturing(true);
     try {
       const compressed = await compressImageFile(file, 1024, 0.78);
-      const targetCoachId = cameraCoachId;
-      const currentDraft = drafts[targetCoachId] || {
-        status: "hadir",
-        class_id: null,
-        location: COACH_TRAINING_LOCATIONS[0],
-        check_in_time: new Date().toTimeString().slice(0, 5),
-        session_topic: "",
-        photo_data: "",
-        notes: "",
-      };
-      const updatedEntry: CoachDraft = {
-        ...currentDraft,
-        status: "hadir",
-        check_in_time:
-          currentDraft.check_in_time || new Date().toTimeString().slice(0, 5),
-        photo_data: compressed,
-      };
-      updateDraft(targetCoachId, updatedEntry);
-      closeCameraModal();
-      await saveAttendanceEntry(
-        targetCoachId,
-        updatedEntry,
-        "Foto berhasil diambil dan absensi Hadir otomatis tercatat."
-      );
+      await submitCameraPhoto(cameraState.coachId, cameraState.mode, compressed);
     } catch {
       setToast({ type: "err", text: "Gagal memproses foto dokumentasi." });
     } finally {
       setCapturing(false);
     }
-  }
-
-  async function saveSingleCoach(coachId: number) {
-    const entry = drafts[coachId];
-    if (!entry || !entry.status) {
-      setToast({
-        type: "err",
-        text: "Pilih status kehadiran terlebih dahulu.",
-      });
-      return;
-    }
-    if (entry.status === "hadir" && !entry.photo_data) {
-      openCameraForHadir(coachId);
-      return;
-    }
-    await saveAttendanceEntry(coachId, entry, "Absensi pelatih berhasil disimpan.");
   }
 
   const visibleRows = isCoach
@@ -391,20 +467,26 @@ export function CoachAttendancePage({ user }: { user: User }) {
     pending: visibleRows.filter((r) => !r.status).length,
   };
 
+  const liveClock = getLiveClockParts(nowClock);
+  const myRow = isCoach ? visibleRows[0] : undefined;
+  const myDraft = myRow ? drafts[myRow.coach_id] : undefined;
+
   return (
     <div className="space-y-5">
+      {/* Top Switcher / Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            {isCoach ? "Absensi Pelatih" : "Pantau Absensi Pelatih"}
+            {isCoach ? "Presensi Pelatih" : "Pantau Absensi Pelatih"}
           </h1>
           <p className="text-sm text-slate-600">
             {isCoach
-              ? "Pengisian absensi harian Anda beserta kelas diampu, lokasi latihan, jam mengajar, dan foto dokumentasi wajib hingga pukul 21.00 WIB."
+              ? "Rekam kehadiran Datang & Pulang harian Anda melalui kamera."
               : "Pemantauan absensi harian yang diisi langsung oleh masing-masing pelatih setiap harinya (hanya-baca)."}
           </p>
         </div>
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+
+        <div className="inline-flex self-start rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
           <button
             type="button"
             onClick={() => setTab("harian")}
@@ -414,7 +496,7 @@ export function CoachAttendancePage({ user }: { user: User }) {
                 : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            Absensi Harian
+            {isCoach ? "Presensi Hari Ini" : "Absensi Harian"}
           </button>
           <button
             type="button"
@@ -430,535 +512,619 @@ export function CoachAttendancePage({ user }: { user: User }) {
         </div>
       </div>
 
-      {isCoach && tab === "harian" && (
-        <InlineAlert
-          variant="warning"
-          title="Ketentuan Absensi Pelatih"
-          message={`Pengisian absensi tersedia setiap hari (termasuk Sabtu-Minggu) dan dibatasi hingga pukul 21.00 WIB pada hari yang sama. Foto dokumentasi latihan wajib diunggah saat Hadir.${
-            serverWibTime ? ` (Waktu server: ${serverWibTime} WIB)` : ""
-          }`}
-        />
-      )}
-
-      {!isCoach && tab === "harian" && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
-            <Users
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
-                Total Pelatih
-              </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-                <Users className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+      {/* ================================================================
+          TAMPILAN PRESENSI KHUSUS PELATIH (MIRIP LAYOUT GAMBAR REFERENSI)
+         ================================================================ */}
+      {isCoach && tab === "harian" ? (
+        loading ? (
+          <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
+            Memuat kartu presensi pelatih...
+          </div>
+        ) : !myRow || !myDraft ? (
+          <InlineAlert
+            variant="warning"
+            title="Profil Pelatih Tidak Ditemukan"
+            message="Akun Anda belum terhubung ke data pelatih aktif. Hubungi Admin Tirta Sani Gemilang."
+          />
+        ) : (
+          <div className="mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-[#f4f7fb] shadow-sm">
+            {/* Header Biru + Logo Tirta Sani Gemilang di Atas */}
+            <div className="bg-gradient-to-b from-sky-500 via-blue-600 to-blue-700 px-5 pt-5 pb-16 text-center text-white">
+              <div className="flex flex-col items-center justify-center gap-1.5">
+                <div className="rounded-2xl bg-white/95 p-1.5 shadow-sm">
+                  <BrandLogo size="md" />
+                </div>
+                <p className="font-brand text-xs font-extrabold uppercase tracking-wider text-white">
+                  TIRTA SANI GEMILANG
+                </p>
               </div>
             </div>
-            <p className="relative mt-3 text-3xl font-extrabold">
-              {adminMonitorStats.total}
-            </p>
-            <p className="relative mt-1 text-xs font-medium text-blue-100">
-              Pelatih aktif terjadwal
-            </p>
-          </div>
 
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
-            <CheckCircle2
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
-                Sudah Absen Hadir
-              </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-                <CheckCircle2 className="h-4.5 w-4.5 text-white" aria-hidden="true" />
-              </div>
-            </div>
-            <p className="relative mt-3 text-3xl font-extrabold">
-              {adminMonitorStats.hadir}
-            </p>
-            <p className="relative mt-1 text-xs font-medium text-emerald-100">
-              Melampirkan dokumentasi
-            </p>
-          </div>
-
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
-            <Clock
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
-                Izin / Sakit / Alpha
-              </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-                <Clock className="h-4.5 w-4.5 text-white" aria-hidden="true" />
-              </div>
-            </div>
-            <p className="relative mt-3 text-3xl font-extrabold">
-              {adminMonitorStats.absentOrExcused}
-            </p>
-            <p className="relative mt-1 text-xs font-medium text-amber-100">
-              Tidak hadir melatih
-            </p>
-          </div>
-
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
-            <AlertCircle
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
-            />
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
-                Belum Absen
-              </span>
-              <div className="rounded-xl border border-white/20 bg-white/15 p-2">
-                <AlertCircle className="h-4.5 w-4.5 text-white" aria-hidden="true" />
-              </div>
-            </div>
-            <p className="relative mt-3 text-3xl font-extrabold">
-              {adminMonitorStats.pending}
-            </p>
-            <p className="relative mt-1 text-xs font-medium text-violet-100">
-              Menunggu check-in pelatih
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="w-full sm:w-64">
-          <label className="mb-1 block text-xs font-bold text-slate-500">
-            {tab === "harian" ? "Tanggal Pemantauan" : "Bulan Rekap"}
-          </label>
-          <div className="relative">
-            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            {tab === "harian" ? (
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-600"
-              />
-            ) : (
-              <input
-                type="month"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-600"
-              />
-            )}
-          </div>
-        </div>
-
-        {!isCoach && tab === "harian" && (
-          <p className="text-xs font-semibold text-slate-500">
-            Mode Pantau Admin • Pengisian absensi dilakukan langsung oleh akun
-            pelatih.
-          </p>
-        )}
-      </div>
-
-      {tab === "harian" ? (
-        <div className="grid grid-cols-1 gap-4">
-          {loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-              Memuat data absensi pelatih...
-            </div>
-          ) : visibleRows.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-              Tidak ada data absensi pelatih untuk ditampilkan.
-            </div>
-          ) : (
-            visibleRows.map((row) => {
-              const isSelf = user.coach_id === row.coach_id;
-              const canEdit = isCoach && isSelf;
-              const draft = drafts[row.coach_id] || {
-                status: row.status,
-                class_id: row.taught_class_id ?? row.assigned_class_id ?? null,
-                location: row.location || "Kolam Renang Tirta Sani",
-                check_in_time: row.check_in_time || "",
-                session_topic: row.session_topic || "",
-                photo_data: row.photo_data || "",
-                notes: row.notes || "",
-              };
-
-              const statuses: Array<{
-                val: AttendanceStatus;
-                label: string;
-                activeCls: string;
-              }> = [
-                {
-                  val: "hadir",
-                  label: "Hadir",
-                  activeCls: "bg-emerald-600 text-white border-emerald-600",
-                },
-                {
-                  val: "izin",
-                  label: "Izin",
-                  activeCls: "bg-sky-600 text-white border-sky-600",
-                },
-                {
-                  val: "sakit",
-                  label: "Sakit",
-                  activeCls: "bg-amber-500 text-white border-amber-500",
-                },
-                {
-                  val: "alpha",
-                  label: "Alpha",
-                  activeCls: "bg-rose-600 text-white border-rose-600",
-                },
-              ];
-
-              return (
-                <div
-                  key={row.coach_id}
-                  className={`rounded-2xl border bg-white p-5 shadow-xs ${
-                    isSelf
-                      ? "border-cyan-300 ring-2 ring-cyan-500/15"
-                      : "border-slate-200"
-                  }`}
-                >
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-bold text-slate-900">
-                          {row.coach_name}
-                        </h3>
-                        {isSelf && (
-                          <span className="rounded-full bg-cyan-100 px-2.5 py-0.5 text-[11px] font-bold text-cyan-800">
-                            Akun Anda
-                          </span>
-                        )}
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                          {row.code}
-                        </span>
-                        <AttendanceBadge status={draft.status} />
-                      </div>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Spesialisasi: {row.specialty || "-"}
-                      </p>
-                    </div>
-
-                    {canEdit && (
-                      <div className="grid grid-cols-4 gap-1.5 sm:w-auto">
-                        {statuses.map((s) => (
-                          <button
-                            key={s.val}
-                            type="button"
-                            onClick={() => {
-                              if (s.val === "hadir") {
-                                openCameraForHadir(row.coach_id);
-                              } else {
-                                updateDraft(row.coach_id, { status: s.val });
-                              }
-                            }}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                              draft.status === s.val
-                                ? s.activeCls
-                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                            }`}
-                          >
-                            {s.label}
-                          </button>
-                        ))}
-                      </div>
+            {/* Kartu Profil Pelatih */}
+            <div className="-mt-11 mx-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="flex items-center gap-4">
+                {myDraft.photo_data ? (
+                  <img
+                    src={myDraft.photo_data}
+                    alt={myRow.coach_name}
+                    className="h-16 w-16 shrink-0 rounded-full border-2 border-blue-200 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 border-blue-200 bg-blue-50 text-lg font-extrabold text-[#153c78]">
+                    {getInitials(myRow.coach_name)}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-extrabold uppercase tracking-tight text-[#153c78] sm:text-lg">
+                    {myRow.coach_name}
+                  </h2>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-600">
+                    {myRow.specialty || "Pelatih Club Renang"} • {myRow.code}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <AttendanceBadge status={myRow.status} />
+                    {serverWibTime && (
+                      <span className="text-[11px] font-medium text-slate-500">
+                        Batas 21.00 WIB
+                      </span>
                     )}
                   </div>
+                </div>
+              </div>
+            </div>
 
-                  {canEdit ? (
-                    <>
-                      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                            Kelas Diampu
-                          </label>
-                          <select
-                            value={draft.class_id ?? ""}
-                            onChange={(e) =>
-                              updateDraft(row.coach_id, {
-                                class_id: e.target.value
-                                  ? Number(e.target.value)
-                                  : null,
-                              })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600"
-                          >
-                            <option value="">Umum</option>
-                            {classes.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+            {/* Jam & Tanggal Live (Tengah) */}
+            <div className="px-4 pt-4 pb-2 text-center">
+              <p className="text-3xl font-extrabold tracking-tight text-[#153c78] tabular-nums">
+                {liveClock.hhmmss}
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-slate-700">
+                {liveClock.fullDate}
+              </p>
+            </div>
 
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                            Lokasi Latihan
-                          </label>
-                          <div className="relative">
-                            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                            <select
-                              value={
-                                customLocations[row.coach_id]
-                                  ? "__custom__"
-                                  : COACH_TRAINING_LOCATIONS.includes(
-                                      draft.location
-                                    )
-                                  ? draft.location
-                                  : "__custom__"
-                              }
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === "__custom__") {
-                                  setCustomLocations((prev) => ({
-                                    ...prev,
-                                    [row.coach_id]: true,
-                                  }));
-                                  updateDraft(row.coach_id, {
-                                    location: COACH_TRAINING_LOCATIONS.includes(
-                                      draft.location
-                                    )
-                                      ? ""
-                                      : draft.location,
-                                  });
-                                } else {
-                                  setCustomLocations((prev) => ({
-                                    ...prev,
-                                    [row.coach_id]: false,
-                                  }));
-                                  updateDraft(row.coach_id, { location: val });
-                                }
-                              }}
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-blue-600"
-                            >
-                              {COACH_TRAINING_LOCATIONS.map((loc) => (
-                                <option key={loc} value={loc}>
-                                  {loc}
-                                </option>
-                              ))}
-                              <option value="__custom__">di isi sendiri</option>
-                            </select>
-                          </div>
-                          {(customLocations[row.coach_id] ||
-                            !COACH_TRAINING_LOCATIONS.includes(
-                              draft.location
-                            )) && (
-                            <input
-                              type="text"
-                              value={draft.location}
-                              onChange={(e) =>
-                                updateDraft(row.coach_id, {
-                                  location: e.target.value,
-                                })
-                              }
-                              placeholder="Ketik lokasi latihan..."
-                              className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-600"
-                            />
-                          )}
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                            Jam Mengajar
-                          </label>
-                          <div className="relative">
-                            <Clock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                            <input
-                              type="time"
-                              value={draft.check_in_time}
-                              onChange={(e) =>
-                                updateDraft(row.coach_id, {
-                                  check_in_time: e.target.value,
-                                })
-                              }
-                              className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs outline-none focus:border-blue-600"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="mb-1 block text-[11px] font-bold uppercase text-slate-500">
-                            Materi Latihan
-                          </label>
-                          <input
-                            type="text"
-                            value={draft.session_topic}
-                            onChange={(e) =>
-                              updateDraft(row.coach_id, {
-                                session_topic: e.target.value,
-                              })
-                            }
-                            placeholder="Misal: Teknik start & gaya bebas"
-                            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-600"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Tombol Hadir (Buka Kamera -> Otomatis Tercatat) + Simpan Status Lain */}
-                      <div className="mt-3 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openCameraForHadir(row.coach_id)}
-                            disabled={savingId === row.coach_id}
-                            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60"
-                          >
-                            <Camera className="h-4 w-4" aria-hidden="true" />
-                            <span>Hadir</span>
-                          </button>
-                          {draft.photo_data && (
-                            <img
-                              src={draft.photo_data}
-                              alt="Dokumentasi latihan"
-                              className="h-11 w-16 rounded-lg border border-slate-200 object-cover"
-                            />
-                          )}
-                        </div>
-
-                        <div className="flex flex-1 items-center justify-end gap-2">
-                          <input
-                            type="text"
-                            value={draft.notes}
-                            onChange={(e) =>
-                              updateDraft(row.coach_id, {
-                                notes: e.target.value,
-                              })
-                            }
-                            placeholder="Catatan tambahan..."
-                            className="w-full max-w-xs rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => saveSingleCoach(row.coach_id)}
-                            disabled={savingId === row.coach_id}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
-                          >
-                            <Save className="h-3.5 w-3.5" />
-                            {savingId === row.coach_id ? "..." : "Simpan"}
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    /* Admin Read-Only Monitoring View */
-                    <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-5">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase text-slate-400">
-                          Kelas Diampu
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                          {row.taught_class_name || row.assigned_class_name || "Umum"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-bold uppercase text-slate-400">
-                          Lokasi Latihan
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                          {row.location || "-"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-bold uppercase text-slate-400">
-                          Jam Mengajar
-                        </p>
-                        <p className="mt-0.5 text-xs font-semibold text-slate-800">
-                          {row.check_in_time ? `${row.check_in_time} WIB` : "-"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-bold uppercase text-slate-400">
-                          Materi & Catatan
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-700">
-                          {row.session_topic || "-"}
-                          {row.notes ? ` (${row.notes})` : ""}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-bold uppercase text-slate-400">
-                          Foto Dokumentasi
-                        </p>
-                        {row.photo_data ? (
-                          <img
-                            src={row.photo_data}
-                            alt={`Dokumentasi ${row.coach_name}`}
-                            className="mt-1 h-12 w-20 rounded-lg border border-slate-200 object-cover"
-                          />
-                        ) : (
-                          <p className="mt-0.5 text-xs text-slate-400">
-                            Belum ada foto
-                          </p>
-                        )}
-                      </div>
-                    </div>
+            {/* Kartu Status Jam Datang & Jam Pulang */}
+            <div className="mx-4 mt-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#153c78]">
+                {liveClock.weekday}
+              </p>
+              <div className="mt-2.5 grid grid-cols-2 divide-x divide-slate-200">
+                <div className="px-2">
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Jam Datang
+                  </p>
+                  <p className="mt-0.5 text-base font-extrabold text-emerald-700 tabular-nums">
+                    {myRow.check_in_time ? `${myRow.check_in_time} WIB` : "--:--"}
+                  </p>
+                  {myRow.photo_data && (
+                    <img
+                      src={myRow.photo_data}
+                      alt="Foto Datang"
+                      className="mx-auto mt-2 h-10 w-14 rounded-lg border border-slate-200 object-cover"
+                    />
                   )}
                 </div>
-              );
-            })
-          )}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="text-sm font-bold text-slate-800">
-              Rekap Kehadiran Pelatih — {formatMonthIndo(month)}
-            </h2>
+                <div className="px-2">
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Jam Pulang
+                  </p>
+                  <p className="mt-0.5 text-base font-extrabold text-rose-700 tabular-nums">
+                    {myRow.check_out_time ? `${myRow.check_out_time} WIB` : "--:--"}
+                  </p>
+                  {myRow.check_out_photo_data && (
+                    <img
+                      src={myRow.check_out_photo_data}
+                      alt="Foto Pulang"
+                      className="mx-auto mt-2 h-10 w-14 rounded-lg border border-slate-200 object-cover"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Kartu Pilihan Kelas, Lokasi & Materi Latihan */}
+            <div className="mx-4 mt-3 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Kelas
+                </label>
+                <div className="relative">
+                  <Waves
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                    aria-hidden="true"
+                  />
+                  <select
+                    value={myDraft.class_id ?? ""}
+                    onChange={(e) =>
+                      updateDraft(myRow.coach_id, {
+                        class_id: e.target.value ? Number(e.target.value) : null,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                  >
+                    <option value="">Umum</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Lokasi
+                </label>
+                <div className="relative">
+                  <MapPin
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                    aria-hidden="true"
+                  />
+                  <select
+                    value={
+                      customLocations[myRow.coach_id]
+                        ? "__custom__"
+                        : COACH_TRAINING_LOCATIONS.includes(myDraft.location)
+                        ? myDraft.location
+                        : "__custom__"
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "__custom__") {
+                        setCustomLocations((prev) => ({
+                          ...prev,
+                          [myRow.coach_id]: true,
+                        }));
+                        updateDraft(myRow.coach_id, {
+                          location: COACH_TRAINING_LOCATIONS.includes(
+                            myDraft.location
+                          )
+                            ? ""
+                            : myDraft.location,
+                        });
+                      } else {
+                        setCustomLocations((prev) => ({
+                          ...prev,
+                          [myRow.coach_id]: false,
+                        }));
+                        updateDraft(myRow.coach_id, { location: val });
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                  >
+                    {COACH_TRAINING_LOCATIONS.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                    <option value="__custom__">Lainnya</option>
+                  </select>
+                </div>
+                {(customLocations[myRow.coach_id] ||
+                  !COACH_TRAINING_LOCATIONS.includes(myDraft.location)) && (
+                  <input
+                    type="text"
+                    value={myDraft.location}
+                    onChange={(e) =>
+                      updateDraft(myRow.coach_id, { location: e.target.value })
+                    }
+                    placeholder="Ketik lokasi latihan..."
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-blue-600"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Materi Latihan
+                </label>
+                <div className="relative">
+                  <BookOpen
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="text"
+                    value={myDraft.session_topic}
+                    onChange={(e) =>
+                      updateDraft(myRow.coach_id, {
+                        session_topic: e.target.value,
+                      })
+                    }
+                    placeholder="Contoh: Teknik start & gaya bebas"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Tombol Datang & Pulang */}
+            <div className="mx-4 mt-3 grid grid-cols-2 gap-3 pb-4">
+              <button
+                type="button"
+                disabled={savingId === myRow.coach_id}
+                onClick={() => openCamera(myRow.coach_id, "datang")}
+                className="flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-100 px-4 py-3.5 text-base font-extrabold text-emerald-950 transition hover:bg-emerald-200 active:scale-[0.99] disabled:opacity-60"
+              >
+                <LogIn className="h-5 w-5 text-blue-700" aria-hidden="true" />
+                <span>Datang</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={savingId === myRow.coach_id}
+                onClick={() => openCamera(myRow.coach_id, "pulang")}
+                className="flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-rose-300 bg-rose-100 px-4 py-3.5 text-base font-extrabold text-rose-950 transition hover:bg-rose-200 active:scale-[0.99] disabled:opacity-60"
+              >
+                <LogOut className="h-5 w-5 text-blue-700" aria-hidden="true" />
+                <span>Pulang</span>
+              </button>
+            </div>
+
+            {/* Opsi Izin / Sakit (jika berhalangan) */}
+            <div className="mx-4 mb-4">
+              <button
+                type="button"
+                onClick={() => setLeaveOpen((v) => !v)}
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                {leaveOpen
+                  ? "Tutup Form Izin / Sakit"
+                  : "Berhalangan Hadir? Laporkan Izin / Sakit"}
+              </button>
+
+              {leaveOpen && (
+                <div className="mt-2 space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["izin", "sakit"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() =>
+                          updateDraft(myRow.coach_id, { status: st })
+                        }
+                        className={`rounded-xl border py-2 text-xs font-bold capitalize cursor-pointer ${
+                          myDraft.status === st
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={myDraft.notes}
+                    onChange={(e) =>
+                      updateDraft(myRow.coach_id, { notes: e.target.value })
+                    }
+                    placeholder="Keterangan izin / sakit..."
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-blue-600"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingId === myRow.coach_id}
+                    onClick={() =>
+                      saveAttendanceEntry(
+                        myRow.coach_id,
+                        {
+                          class_id: myDraft.class_id,
+                          location: myDraft.location,
+                          status:
+                            myDraft.status === "sakit" ? "sakit" : "izin",
+                          session_topic: myDraft.session_topic,
+                          notes: myDraft.notes,
+                        },
+                        "Keterangan ketidakhadiran berhasil disimpan."
+                      )
+                    }
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Simpan Keterangan
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Kode</th>
-                <th className="px-4 py-3">Nama Pelatih</th>
-                <th className="px-4 py-3">Kelas Binaan</th>
-                <th className="px-4 py-3 text-center text-emerald-700">Hadir</th>
-                <th className="px-4 py-3 text-center text-sky-700">Izin</th>
-                <th className="px-4 py-3 text-center text-amber-700">Sakit</th>
-                <th className="px-4 py-3 text-center text-rose-700">Alpha</th>
-                <th className="px-4 py-3 text-center">Total Hari</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {visibleRecap.map((r) => (
-                <tr key={r.coach_id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                    {r.code}
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-slate-900">
-                    {r.coach_name}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {r.assigned_class_name || "Umum"}
-                  </td>
-                  <td className="px-4 py-3 text-center font-bold text-emerald-700">
-                    {r.hadir}
-                  </td>
-                  <td className="px-4 py-3 text-center font-semibold text-sky-700">
-                    {r.izin}
-                  </td>
-                  <td className="px-4 py-3 text-center font-semibold text-amber-700">
-                    {r.sakit}
-                  </td>
-                  <td className="px-4 py-3 text-center font-semibold text-rose-700">
-                    {r.alpha}
-                  </td>
-                  <td className="px-4 py-3 text-center font-bold text-slate-800">
-                    {r.total_recorded}
-                  </td>
+        )
+      ) : tab === "harian" ? (
+        /* ================================================================
+           TAMPILAN ADMIN: PEMANTAUAN ABSENSI PELATIH (READ-ONLY)
+           ================================================================ */
+        <>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 p-5 text-white shadow-xs">
+              <Users
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                  Total Pelatih
+                </span>
+                <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                  <Users className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+                </div>
+              </div>
+              <p className="relative mt-3 text-3xl font-extrabold">
+                {adminMonitorStats.total}
+              </p>
+              <p className="relative mt-1 text-xs font-medium text-blue-100">
+                Pelatih aktif terjadwal
+              </p>
+            </div>
+
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-800 p-5 text-white shadow-xs">
+              <CheckCircle2
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                  Sudah Absen Hadir
+                </span>
+                <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                  <CheckCircle2
+                    className="h-4.5 w-4.5 text-white"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+              <p className="relative mt-3 text-3xl font-extrabold">
+                {adminMonitorStats.hadir}
+              </p>
+              <p className="relative mt-1 text-xs font-medium text-emerald-100">
+                Melampirkan foto kamera
+              </p>
+            </div>
+
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-700 to-amber-700 p-5 text-white shadow-xs">
+              <Clock
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+                  Izin / Sakit / Alpha
+                </span>
+                <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                  <Clock className="h-4.5 w-4.5 text-white" aria-hidden="true" />
+                </div>
+              </div>
+              <p className="relative mt-3 text-3xl font-extrabold">
+                {adminMonitorStats.absentOrExcused}
+              </p>
+              <p className="relative mt-1 text-xs font-medium text-amber-100">
+                Tidak hadir melatih
+              </p>
+            </div>
+
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 p-5 text-white shadow-xs">
+              <AlertCircle
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 -bottom-3 h-24 w-24 text-white/10"
+              />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+                  Belum Absen
+                </span>
+                <div className="rounded-xl border border-white/20 bg-white/15 p-2">
+                  <AlertCircle
+                    className="h-4.5 w-4.5 text-white"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+              <p className="relative mt-3 text-3xl font-extrabold">
+                {adminMonitorStats.pending}
+              </p>
+              <p className="relative mt-1 text-xs font-medium text-violet-100">
+                Menunggu presensi pelatih
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="w-full sm:w-64">
+              <label className="mb-1 block text-xs font-bold text-slate-500">
+                Tanggal Pemantauan
+              </label>
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-600"
+                />
+              </div>
+            </div>
+            <p className="text-xs font-semibold text-slate-500">
+              Mode Pantau Admin • Presensi diisi langsung oleh masing-masing
+              pelatih.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4">
+            {loading ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                Memuat data absensi pelatih...
+              </div>
+            ) : visibleRows.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                Tidak ada data absensi pelatih.
+              </div>
+            ) : (
+              visibleRows.map((row) => (
+                <div
+                  key={row.coach_id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-slate-900">
+                        {row.coach_name}
+                      </h3>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                        {row.code}
+                      </span>
+                      <AttendanceBadge status={row.status} />
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Spesialisasi: {row.specialty || "-"}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-6">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Kelas Diampu
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        {row.taught_class_name || row.assigned_class_name || "Umum"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Lokasi Latihan
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        {row.location || "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Jam Datang / Pulang
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold text-slate-800">
+                        {row.check_in_time ? `${row.check_in_time} WIB` : "-"} /{" "}
+                        {row.check_out_time ? `${row.check_out_time} WIB` : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Materi & Catatan
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-700">
+                        {row.session_topic || "-"}
+                        {row.notes ? ` (${row.notes})` : ""}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Foto Datang
+                      </p>
+                      {row.photo_data ? (
+                        <img
+                          src={row.photo_data}
+                          alt={`Foto Datang ${row.coach_name}`}
+                          className="mt-1 h-12 w-20 rounded-lg border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <p className="mt-0.5 text-xs text-slate-400">-</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-slate-400">
+                        Foto Pulang
+                      </p>
+                      {row.check_out_photo_data ? (
+                        <img
+                          src={row.check_out_photo_data}
+                          alt={`Foto Pulang ${row.coach_name}`}
+                          className="mt-1 h-12 w-20 rounded-lg border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <p className="mt-0.5 text-xs text-slate-400">-</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      ) : (
+        /* ================================================================
+           REKAP BULANAN
+           ================================================================ */
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="w-full sm:w-64">
+              <label className="mb-1 block text-xs font-bold text-slate-500">
+                Bulan Rekap
+              </label>
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="month"
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-600"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <div className="border-b border-slate-200 px-5 py-3">
+              <h2 className="text-sm font-bold text-slate-800">
+                Rekap Kehadiran Pelatih - {formatMonthIndo(month)}
+              </h2>
+            </div>
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Kode</th>
+                  <th className="px-4 py-3">Nama Pelatih</th>
+                  <th className="px-4 py-3">Kelas Binaan</th>
+                  <th className="px-4 py-3 text-center text-emerald-700">Hadir</th>
+                  <th className="px-4 py-3 text-center text-sky-700">Izin</th>
+                  <th className="px-4 py-3 text-center text-amber-700">Sakit</th>
+                  <th className="px-4 py-3 text-center text-rose-700">Alpha</th>
+                  <th className="px-4 py-3 text-center">Total Hari</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleRecap.map((r) => (
+                  <tr key={r.coach_id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                      {r.code}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      {r.coach_name}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {r.assigned_class_name || "Umum"}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-emerald-700">
+                      {r.hadir}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-sky-700">
+                      {r.izin}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-amber-700">
+                      {r.sakit}
+                    </td>
+                    <td className="px-4 py-3 text-center font-semibold text-rose-700">
+                      {r.alpha}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-slate-800">
+                      {r.total_recorded}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
-      {/* Modal Kamera Absensi Hadir */}
-      {cameraCoachId !== null && (
+      {/* Modal Kamera Presensi Datang / Pulang */}
+      {cameraState !== null && (
         <div
           className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-[2px]"
           onClick={(e) => {
@@ -977,11 +1143,16 @@ export function CoachAttendancePage({ user }: { user: User }) {
                   id="tsg-camera-title"
                   className="text-base font-extrabold text-slate-900"
                 >
-                  Kamera Absensi Hadir Pelatih
+                  {cameraState.mode === "datang"
+                    ? "Kamera Presensi Datang"
+                    : "Kamera Presensi Pulang"}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Ambil foto dokumentasi latihan. Absensi otomatis tercatat
-                  setelah foto diambil.
+                  Ambil foto dokumentasi latihan. Presensi{" "}
+                  <strong>
+                    {cameraState.mode === "datang" ? "Datang" : "Pulang"}
+                  </strong>{" "}
+                  otomatis tersimpan setelah foto diambil.
                 </p>
               </div>
               <button
@@ -995,8 +1166,8 @@ export function CoachAttendancePage({ user }: { user: User }) {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-950 flex items-center justify-center">
+            <div className="space-y-4 p-5">
+              <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
                 <video
                   ref={videoRef}
                   playsInline
@@ -1072,10 +1243,18 @@ export function CoachAttendancePage({ user }: { user: User }) {
                     type="button"
                     disabled={capturing || !cameraReady}
                     onClick={captureLivePhotoAndSubmit}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50 cursor-pointer ${
+                      cameraState.mode === "datang"
+                        ? "bg-emerald-700 hover:bg-emerald-800"
+                        : "bg-rose-700 hover:bg-rose-800"
+                    }`}
                   >
                     <Camera className="h-4 w-4" />
-                    {capturing ? "Mencatat..." : "Ambil Foto & Hadir"}
+                    {capturing
+                      ? "Menyimpan..."
+                      : cameraState.mode === "datang"
+                      ? "Ambil Foto & Datang"
+                      : "Ambil Foto & Pulang"}
                   </button>
                 </div>
               </div>

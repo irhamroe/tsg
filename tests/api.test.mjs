@@ -235,6 +235,44 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     );
     assert.equal(withPhoto.status, 200);
 
+    // Check-out (Pulang) requires photo and preserves check-in data
+    const pulangNoPhoto = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [
+          {
+            coach_id: ownCoachId,
+            status: "hadir",
+            attendance_type: "pulang",
+          },
+        ],
+      },
+      coachToken
+    );
+    assert.equal(pulangNoPhoto.status, 400);
+
+    const pulangWithPhoto = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [
+          {
+            coach_id: ownCoachId,
+            status: "hadir",
+            attendance_type: "pulang",
+            check_out_time: "17:30",
+            check_out_photo_data: "data:image/png;base64,iVBORw0KGgo=",
+            session_topic: "Sprint 50m",
+          },
+        ],
+      },
+      coachToken
+    );
+    assert.equal(pulangWithPhoto.status, 200);
+
     // Coach daily & recap endpoints only return own coach's attendance
     const coachDaily = await request(
       "GET",
@@ -245,6 +283,9 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(coachDaily.status, 200);
     assert.equal(coachDaily.data.records.length, 1);
     assert.equal(coachDaily.data.records[0].coach_id, ownCoachId);
+    assert.equal(coachDaily.data.records[0].check_out_time, "17:30");
+    assert.ok(coachDaily.data.records[0].photo_data);
+    assert.ok(coachDaily.data.records[0].check_out_photo_data);
 
     const coachRecap = await request(
       "GET",

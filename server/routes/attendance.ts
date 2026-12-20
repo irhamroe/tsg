@@ -238,8 +238,10 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
         ca.location,
         ca.status,
         ca.check_in_time,
+        ca.check_out_time,
         ca.session_topic,
         ca.photo_data,
+        ca.check_out_photo_data,
         ca.notes,
         ca.updated_at,
         u.name as recorded_by_name
@@ -288,9 +290,12 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
       class_id?: number | null;
       location?: string;
       status: string;
+      attendance_type?: "datang" | "pulang";
       check_in_time?: string;
+      check_out_time?: string;
       session_topic?: string;
       photo_data?: string;
+      check_out_photo_data?: string;
       notes?: string;
     }>;
   };
@@ -333,14 +338,26 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
         return;
       }
     }
-    // Foto dokumentasi wajib untuk kehadiran pelatih
+    // Foto dokumentasi wajib untuk kehadiran pelatih (Datang maupun Pulang)
     for (const item of records) {
-      if (item.status === "hadir" && !item.photo_data?.trim()) {
-        res.status(400).json({
-          error:
-            "Foto dokumentasi latihan wajib dilampirkan saat mengisi absensi Hadir.",
-        });
-        return;
+      if (item.status === "hadir") {
+        if (item.attendance_type === "pulang") {
+          const outPhoto =
+            item.check_out_photo_data?.trim() || item.photo_data?.trim();
+          if (!outPhoto) {
+            res.status(400).json({
+              error:
+                "Foto dokumentasi wajib diambil saat melakukan presensi Pulang.",
+            });
+            return;
+          }
+        } else if (!item.photo_data?.trim()) {
+          res.status(400).json({
+            error:
+              "Foto dokumentasi latihan wajib dilampirkan saat mengisi absensi Hadir.",
+          });
+          return;
+        }
       }
     }
   }
@@ -360,15 +377,17 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
   );
   const upsert = db.prepare(
     `INSERT INTO coach_attendance
-     (coach_id, class_id, location, date, status, check_in_time, session_topic, photo_data, notes, recorded_by, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+     (coach_id, class_id, location, date, status, check_in_time, check_out_time, session_topic, photo_data, check_out_photo_data, notes, recorded_by, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
      ON CONFLICT(coach_id, date) DO UPDATE SET
        class_id = excluded.class_id,
        location = excluded.location,
        status = excluded.status,
-       check_in_time = excluded.check_in_time,
+       check_in_time = CASE WHEN excluded.check_in_time != '' THEN excluded.check_in_time ELSE coach_attendance.check_in_time END,
+       check_out_time = CASE WHEN excluded.check_out_time != '' THEN excluded.check_out_time ELSE coach_attendance.check_out_time END,
        session_topic = excluded.session_topic,
        photo_data = CASE WHEN excluded.photo_data != '' THEN excluded.photo_data ELSE coach_attendance.photo_data END,
+       check_out_photo_data = CASE WHEN excluded.check_out_photo_data != '' THEN excluded.check_out_photo_data ELSE coach_attendance.check_out_photo_data END,
        notes = excluded.notes,
        recorded_by = excluded.recorded_by,
        updated_at = datetime('now', 'localtime')`
@@ -381,19 +400,31 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
         | { id: number; assigned_class_id: number | null }
         | undefined;
       if (!coach) continue;
-      const defaultTime =
-        item.status === "hadir" && !item.check_in_time
-          ? wib.hhmm
-          : (item.check_in_time || "").trim();
+      const isPulang = item.attendance_type === "pulang";
+      const checkInTime = isPulang
+        ? ""
+        : item.status === "hadir" && !item.check_in_time
+        ? wib.hhmm
+        : (item.check_in_time || "").trim();
+      const checkOutTime = isPulang
+        ? (item.check_out_time || wib.hhmm).trim()
+        : (item.check_out_time || "").trim();
+      const checkInPhoto = isPulang ? "" : (item.photo_data || "").trim();
+      const checkOutPhoto = isPulang
+        ? (item.check_out_photo_data || item.photo_data || "").trim()
+        : (item.check_out_photo_data || "").trim();
+
       upsert.run(
         coach.id,
         item.class_id ? Number(item.class_id) : coach.assigned_class_id,
-        (item.location || "Kolam Renang Tirta Sani").trim(),
+        (item.location || "Kolam Renang Pusdikarhanud").trim(),
         targetDate,
         item.status,
-        defaultTime,
+        checkInTime,
+        checkOutTime,
         (item.session_topic || "").trim(),
-        (item.photo_data || "").trim(),
+        checkInPhoto,
+        checkOutPhoto,
         (item.notes || "").trim(),
         req.user!.id
       );

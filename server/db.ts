@@ -206,8 +206,10 @@ function initSchema(db: DatabaseSync): void {
       date TEXT NOT NULL,
       status TEXT NOT NULL CHECK(status IN ('hadir', 'izin', 'sakit', 'alpha')),
       check_in_time TEXT NOT NULL DEFAULT '',
+      check_out_time TEXT NOT NULL DEFAULT '',
       session_topic TEXT NOT NULL DEFAULT '',
       photo_data TEXT NOT NULL DEFAULT '',
+      check_out_photo_data TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -344,6 +346,8 @@ function migrateLegacyTables(db: DatabaseSync): void {
   addColumnIfMissing(db, "coach_attendance", "class_id", "INTEGER");
   addColumnIfMissing(db, "coach_attendance", "location", "TEXT NOT NULL DEFAULT 'Kolam Renang Tirta Sani'");
   addColumnIfMissing(db, "coach_attendance", "photo_data", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coach_attendance", "check_out_time", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "coach_attendance", "check_out_photo_data", "TEXT NOT NULL DEFAULT ''");
 
   addColumnIfMissing(db, "spp_payments", "bill_type", "TEXT NOT NULL DEFAULT 'reguler'");
   addColumnIfMissing(db, "registrations", "has_swimming_course", "TEXT NOT NULL DEFAULT ''");

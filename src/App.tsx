@@ -77,6 +77,7 @@ function AppContent() {
       .then((res) => {
         setUser(res.user);
         if (res.user.role === "parent") setPage("parent-portal");
+        else if (res.user.role === "coach") setPage("coach-attendance");
         const scope = getPortalScope(window.location.pathname);
         if (scope) {
           setPortalScope(scope);
@@ -141,7 +142,11 @@ function AppContent() {
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
           setPage(
-            loggedInUser.role === "parent" ? "parent-portal" : "dashboard"
+            loggedInUser.role === "parent"
+              ? "parent-portal"
+              : loggedInUser.role === "coach"
+              ? "coach-attendance"
+              : "dashboard"
           );
           navigateView("portal", targetPath);
         }}

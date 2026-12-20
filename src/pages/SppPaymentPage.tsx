@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FilePlus2,
   MessageCircle,
+  Pencil,
   Printer,
   RotateCcw,
   Search,
@@ -75,6 +76,14 @@ export function SppPaymentPage() {
   const [payMethod, setPayMethod] = useState("tunai");
   const [payNotes, setPayNotes] = useState("");
   const [submittingPay, setSubmittingPay] = useState(false);
+
+  const [discountModalItem, setDiscountModalItem] = useState<SppPayment | null>(
+    null
+  );
+  const [discountAmount, setDiscountAmount] = useState("0");
+  const [discountNotes, setDiscountNotes] = useState("");
+  const [submittingDiscount, setSubmittingDiscount] = useState(false);
+
   const [receiptItem, setReceiptItem] = useState<SppPayment | null>(null);
 
   useEffect(() => {
@@ -193,6 +202,47 @@ export function SppPaymentPage() {
       });
     } finally {
       setGenerating(false);
+    }
+  }
+
+  function openDiscountModal(item: SppPayment) {
+    setDiscountModalItem(item);
+    setDiscountAmount(String(item.discount_amount ?? 0));
+    setDiscountNotes(item.notes || "");
+  }
+
+  async function submitDiscount(e: FormEvent) {
+    e.preventDefault();
+    if (!discountModalItem) return;
+    setSubmittingDiscount(true);
+    setToast(null);
+    try {
+      const res = await apiFetch<{ payment: SppPayment }>(
+        `/api/spp/${discountModalItem.id}/discount`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            discount_amount: Math.max(0, Math.round(Number(discountAmount) || 0)),
+            notes: discountNotes,
+          }),
+        }
+      );
+      setDiscountModalItem(null);
+      setToast({
+        type: "ok",
+        text: `Diskon tagihan ${res.payment.student_name} berhasil disimpan (${formatRupiah(res.payment.discount_amount ?? 0)}).`,
+      });
+      await loadPayments();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Gagal menyimpan diskon tagihan.",
+      });
+    } finally {
+      setSubmittingDiscount(false);
     }
   }
 
@@ -540,14 +590,25 @@ export function SppPaymentPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
                         {item.status !== "lunas" && (
-                          <button
-                            type="button"
-                            onClick={() => openPayModal(item)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
-                          >
-                            <Banknote className="h-3.5 w-3.5" />
-                            Konfirmasi
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openDiscountModal(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              title="Atur Diskon / Potongan SPP sebelum Konfirmasi"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Atur
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openPayModal(item)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                            >
+                              <Banknote className="h-3.5 w-3.5" />
+                              Konfirmasi
+                            </button>
+                          </>
                         )}
                         {item.paid_amount > 0 && (
                           <button
@@ -616,6 +677,14 @@ export function SppPaymentPage() {
                   {payModalItem.class_name} •{" "}
                   {formatMonthIndo(payModalItem.billing_month)}
                 </p>
+                {(payModalItem.discount_amount ?? 0) > 0 && (
+                  <div className="mt-2 flex justify-between text-xs text-amber-800">
+                    <span>Diskon / Potongan:</span>
+                    <span className="font-bold">
+                      -{formatRupiah(payModalItem.discount_amount ?? 0)}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-2 flex justify-between text-xs">
                   <span>Sisa Tagihan:</span>
                   <span className="font-bold text-rose-600">
@@ -697,6 +766,135 @@ export function SppPaymentPage() {
         payment={receiptItem}
         onClose={() => setReceiptItem(null)}
       />
+
+      {discountModalItem && (() => {
+        const baseAmount =
+          discountModalItem.base_amount && discountModalItem.base_amount > 0
+            ? discountModalItem.base_amount
+            : discountModalItem.amount + (discountModalItem.discount_amount ?? 0);
+        const maxDiscount = Math.max(0, baseAmount - discountModalItem.paid_amount);
+        const parsedDiscount = Math.min(
+          maxDiscount,
+          Math.max(0, Math.round(Number(discountAmount) || 0))
+        );
+        const netTotal = Math.max(0, baseAmount - parsedDiscount);
+        const nextRemaining = Math.max(0, netTotal - discountModalItem.paid_amount);
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Atur Diskon SPP
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {discountModalItem.invoice_no} •{" "}
+                    {formatMonthIndo(discountModalItem.billing_month)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDiscountModalItem(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+                  aria-label="Tutup"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form onSubmit={submitDiscount} className="mt-4 space-y-4">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1.5">
+                  <p className="text-sm font-bold text-slate-900">
+                    {discountModalItem.student_name}
+                  </p>
+                  <p className="text-slate-500">
+                    {discountModalItem.nis} • {discountModalItem.class_name}
+                  </p>
+                  <div className="flex justify-between pt-1">
+                    <span className="text-slate-600">Tarif Dasar:</span>
+                    <span className="font-bold text-slate-900">
+                      {formatRupiah(baseAmount)}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="spp-discount-amount"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Nominal Diskon / Potongan (Rp)
+                  </label>
+                  <input
+                    id="spp-discount-amount"
+                    type="number"
+                    min={0}
+                    max={maxDiscount}
+                    step={1000}
+                    value={discountAmount}
+                    onChange={(e) => setDiscountAmount(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-blue-600"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Maksimal diskon: {formatRupiah(maxDiscount)}
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="spp-discount-notes"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    Catatan Diskon (Opsional)
+                  </label>
+                  <input
+                    id="spp-discount-notes"
+                    type="text"
+                    value={discountNotes}
+                    onChange={(e) => setDiscountNotes(e.target.value)}
+                    placeholder="Contoh: Potongan saudara kandung / beasiswa"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Tagihan Setelah Diskon:</span>
+                    <span className="font-extrabold text-blue-700">
+                      {formatRupiah(netTotal)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Sisa Harus Dibayar:</span>
+                    <span className="font-extrabold text-slate-900">
+                      {formatRupiah(nextRemaining)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setDiscountModalItem(null)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingDiscount}
+                    className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    {submittingDiscount ? "Menyimpan..." : "Simpan Diskon"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
 
       {showGenerateModal && (() => {
         const filteredDrafts = previewItems.filter((item) => {

@@ -246,6 +246,21 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(discountedBill.discount_amount, 15000);
     assert.equal(discountedBill.amount, previewTarget.base_amount - 15000);
     assert.match(discountedBill.notes, /Beasiswa Atlet/);
+
+    // Adjust discount on an existing unpaid invoice before confirmation ("Atur" button)
+    const adjustDiscount = await request(
+      "PUT",
+      `/api/spp/${discountedBill.id}/discount`,
+      { discount_amount: 20000, notes: "Penyesuaian Diskon" },
+      adminToken
+    );
+    assert.equal(adjustDiscount.status, 200);
+    assert.equal(adjustDiscount.data.payment.discount_amount, 20000);
+    assert.equal(
+      adjustDiscount.data.payment.amount,
+      previewTarget.base_amount - 20000
+    );
+    assert.equal(adjustDiscount.data.payment.notes, "Penyesuaian Diskon");
   });
 
   it("requires documentation photo for coach attendance and allows coach reports & competitions", async () => {

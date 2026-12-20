@@ -316,6 +316,102 @@ router.post("/generate", (req, res) => {
   }
 });
 
+router.put("/:id/discount", (req, res) => {
+  const id = Number(req.params.id);
+  const { discount_amount, notes } = req.body as {
+    discount_amount?: number;
+    notes?: string;
+  };
+
+  const parsedDiscount = Math.round(Number(discount_amount ?? 0));
+  if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+    res.status(400).json({ error: "Nominal diskon tidak valid." });
+    return;
+  }
+
+  const db = getDb();
+  const bill = db
+    .prepare("SELECT * FROM spp_payments WHERE id = ?")
+    .get(id) as
+    | {
+        id: number;
+        base_amount: number;
+        discount_amount: number;
+        amount: number;
+        paid_amount: number;
+        notes: string;
+      }
+    | undefined;
+
+  if (!bill) {
+    res.status(404).json({ error: "Tagihan SPP tidak ditemukan." });
+    return;
+  }
+
+  const baseAmount =
+    bill.base_amount > 0
+      ? bill.base_amount
+      : bill.amount + (bill.discount_amount || 0);
+
+  if (parsedDiscount > baseAmount) {
+    res.status(400).json({
+      error: "Nominal diskon tidak boleh melebihi tarif dasar tagihan.",
+    });
+    return;
+  }
+
+  const netAmount = Math.max(0, baseAmount - parsedDiscount);
+  if (netAmount < bill.paid_amount) {
+    res.status(400).json({
+      error:
+        "Nominal diskon menyebabkan tagihan lebih kecil dari jumlah yang sudah terbayar.",
+    });
+    return;
+  }
+
+  const newStatus =
+    netAmount === 0 || bill.paid_amount >= netAmount
+      ? "lunas"
+      : bill.paid_amount > 0
+      ? "sebagian"
+      : "belum_lunas";
+
+  const nextNotes =
+    notes !== undefined
+      ? notes.trim()
+      : parsedDiscount > 0 && !bill.notes
+      ? "Mendapat potongan/diskon SPP"
+      : bill.notes;
+
+  db.prepare(
+    `UPDATE spp_payments
+     SET base_amount = ?, discount_amount = ?, amount = ?, status = ?, notes = ?, recorded_by = ?
+     WHERE id = ?`
+  ).run(
+    baseAmount,
+    parsedDiscount,
+    netAmount,
+    newStatus,
+    nextNotes,
+    req.user!.id,
+    id
+  );
+
+  const updated = db
+    .prepare(
+      `SELECT p.*, s.nis, s.name as student_name, s.membership_status,
+        s.parent_name, s.parent_phone, c.name as class_name, u.name as recorded_by_name
+       FROM spp_payments p
+       JOIN students s ON s.id = p.student_id
+       JOIN classes c ON c.id = p.class_id
+       LEFT JOIN users u ON u.id = p.recorded_by
+       WHERE p.id = ?`
+    )
+    .get(id);
+
+  res.json({ payment: updated });
+});
+
 router.post("/:id/pay", (req, res) => {
   const id = Number(req.params.id);
   const { pay_amount, payment_method, notes, paid_at } = req.body as {

@@ -115,6 +115,7 @@ export function CoachAttendancePage({ user }: { user: User }) {
     coachId: number;
     mode: CameraMode;
   } | null>(null);
+  const [cameraRetryTick, setCameraRetryTick] = useState(0);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
     "environment"
   );
@@ -259,17 +260,49 @@ export function CoachAttendancePage({ user }: { user: User }) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
-        streamRef.current = stream;
+        if (streamRef.current) {
+          streamRef.current = stream;
+        } else {
+          streamRef.current = stream;
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
           setCameraReady(true);
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setCameraError(
-            "Izin kamera belum diberikan atau kamera tidak terdeteksi. Gunakan tombol Kamera Perangkat."
-          );
+          const errName = err instanceof Error ? err.name : "";
+          if (!window.isSecureContext) {
+            setCameraError(
+              "Akses kamera browser memerlukan koneksi HTTPS / localhost. Gunakan tombol Kamera Perangkat di bawah."
+            );
+          } else if (
+            errName === "NotAllowedError" ||
+            errName === "PermissionDeniedError"
+          ) {
+            setCameraError(
+              "Izin kamera ditolak oleh browser. Izinkan akses kamera di ikon gembok/kamera address bar lalu tekan Coba Lagi, atau gunakan Kamera Perangkat."
+            );
+          } else if (
+            errName === "NotFoundError" ||
+            errName === "DevicesNotFoundError"
+          ) {
+            setCameraError(
+              "Perangkat kamera tidak ditemukan. Pastikan webcam terpasang atau gunakan tombol Kamera Perangkat."
+            );
+          } else if (
+            errName === "NotReadableError" ||
+            errName === "TrackStartError"
+          ) {
+            setCameraError(
+              "Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu coba lagi."
+            );
+          } else {
+            setCameraError(
+              "Kamera belum dapat diakses. Klik Coba Lagi atau gunakan tombol Kamera Perangkat."
+            );
+          }
         }
       }
     }
@@ -287,7 +320,14 @@ export function CoachAttendancePage({ user }: { user: User }) {
       window.removeEventListener("keydown", onKeyDown);
       stopCameraStream();
     };
-  }, [cameraState, facingMode, capturing, stopCameraStream, closeCameraModal]);
+  }, [
+    cameraState,
+    facingMode,
+    cameraRetryTick,
+    capturing,
+    stopCameraStream,
+    closeCameraModal,
+  ]);
 
   async function saveAttendanceEntry(
     coachId: number,
@@ -517,7 +557,7 @@ export function CoachAttendancePage({ user }: { user: User }) {
          ================================================================ */}
       {isCoach && tab === "harian" ? (
         loading ? (
-          <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-xs">
             Memuat kartu presensi pelatih...
           </div>
         ) : !myRow || !myDraft ? (
@@ -527,22 +567,28 @@ export function CoachAttendancePage({ user }: { user: User }) {
             message="Akun Anda belum terhubung ke data pelatih aktif. Hubungi Admin Tirta Sani Gemilang."
           />
         ) : (
-          <div className="mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-[#f4f7fb] shadow-sm">
+          <div className="w-full overflow-hidden rounded-3xl border border-slate-200 bg-[#f4f7fb] shadow-sm">
             {/* Header Biru + Logo Tirta Sani Gemilang di Atas */}
-            <div className="bg-gradient-to-b from-sky-500 via-blue-600 to-blue-700 px-5 pt-5 pb-16 text-center text-white">
-              <div className="flex flex-col items-center justify-center gap-1.5">
+            <div className="bg-gradient-to-r from-sky-500 via-blue-600 to-blue-700 px-5 pt-5 pb-14 text-center text-white">
+              <div className="flex flex-col items-center justify-center gap-1.5 sm:flex-row sm:gap-3">
                 <div className="rounded-2xl bg-white/95 p-1.5 shadow-sm">
                   <BrandLogo size="md" />
                 </div>
-                <p className="font-brand text-xs font-extrabold uppercase tracking-wider text-white">
-                  TIRTA SANI GEMILANG
-                </p>
+                <div className="text-center sm:text-left">
+                  <p className="font-brand text-sm font-extrabold uppercase tracking-wider text-white sm:text-base">
+                    TIRTA SANI GEMILANG
+                  </p>
+                  <p className="font-brand-sub text-[9px] font-bold uppercase text-blue-100">
+                    SWIMMING CLUB
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* Kartu Profil Pelatih */}
-            <div className="-mt-11 mx-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div className="flex items-center gap-4">
+            {/* Baris Atas Responsif: Profil Pelatih | Jam & Tanggal Live | Status Datang & Pulang */}
+            <div className="-mt-9 grid grid-cols-1 gap-4 px-4 sm:px-6 lg:grid-cols-12">
+              {/* Kartu Profil Pelatih */}
+              <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5">
                 {myDraft.photo_data ? (
                   <img
                     src={myDraft.photo_data}
@@ -571,181 +617,191 @@ export function CoachAttendancePage({ user }: { user: User }) {
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Jam & Tanggal Live (Tengah) */}
-            <div className="px-4 pt-4 pb-2 text-center">
-              <p className="text-3xl font-extrabold tracking-tight text-[#153c78] tabular-nums">
-                {liveClock.hhmmss}
-              </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-700">
-                {liveClock.fullDate}
-              </p>
-            </div>
+              {/* Jam & Tanggal Live */}
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs lg:col-span-3">
+                <p className="text-3xl font-extrabold tracking-tight text-[#153c78] tabular-nums sm:text-4xl">
+                  {liveClock.hhmmss}
+                </p>
+                <p className="mt-1 text-xs font-bold text-slate-700 sm:text-sm">
+                  {liveClock.fullDate}
+                </p>
+              </div>
 
-            {/* Kartu Status Jam Datang & Jam Pulang */}
-            <div className="mx-4 mt-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#153c78]">
-                {liveClock.weekday}
-              </p>
-              <div className="mt-2.5 grid grid-cols-2 divide-x divide-slate-200">
-                <div className="px-2">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Jam Datang
-                  </p>
-                  <p className="mt-0.5 text-base font-extrabold text-emerald-700 tabular-nums">
-                    {myRow.check_in_time ? `${myRow.check_in_time} WIB` : "--:--"}
-                  </p>
-                  {myRow.photo_data && (
-                    <img
-                      src={myRow.photo_data}
-                      alt="Foto Datang"
-                      className="mx-auto mt-2 h-10 w-14 rounded-lg border border-slate-200 object-cover"
-                    />
-                  )}
-                </div>
-                <div className="px-2">
-                  <p className="text-[11px] font-semibold text-slate-500">
-                    Jam Pulang
-                  </p>
-                  <p className="mt-0.5 text-base font-extrabold text-rose-700 tabular-nums">
-                    {myRow.check_out_time ? `${myRow.check_out_time} WIB` : "--:--"}
-                  </p>
-                  {myRow.check_out_photo_data && (
-                    <img
-                      src={myRow.check_out_photo_data}
-                      alt="Foto Pulang"
-                      className="mx-auto mt-2 h-10 w-14 rounded-lg border border-slate-200 object-cover"
-                    />
-                  )}
+              {/* Kartu Status Jam Datang & Jam Pulang */}
+              <div className="flex flex-col justify-center rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs lg:col-span-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#153c78]">
+                  {liveClock.weekday}
+                </p>
+                <div className="mt-2 grid grid-cols-2 divide-x divide-slate-200">
+                  <div className="px-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Jam Datang
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-emerald-700 tabular-nums sm:text-base">
+                      {myRow.check_in_time
+                        ? `${myRow.check_in_time} WIB`
+                        : "--:--"}
+                    </p>
+                    {myRow.photo_data && (
+                      <img
+                        src={myRow.photo_data}
+                        alt="Foto Datang"
+                        className="mx-auto mt-1.5 h-10 w-14 rounded-lg border border-slate-200 object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="px-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Jam Pulang
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-rose-700 tabular-nums sm:text-base">
+                      {myRow.check_out_time
+                        ? `${myRow.check_out_time} WIB`
+                        : "--:--"}
+                    </p>
+                    {myRow.check_out_photo_data && (
+                      <img
+                        src={myRow.check_out_photo_data}
+                        alt="Foto Pulang"
+                        className="mx-auto mt-1.5 h-10 w-14 rounded-lg border border-slate-200 object-cover"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Kartu Pilihan Kelas, Lokasi & Materi Latihan */}
-            <div className="mx-4 mt-3 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Kelas
-                </label>
-                <div className="relative">
-                  <Waves
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
-                    aria-hidden="true"
-                  />
-                  <select
-                    value={myDraft.class_id ?? ""}
-                    onChange={(e) =>
-                      updateDraft(myRow.coach_id, {
-                        class_id: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
-                  >
-                    <option value="">Umum</option>
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Lokasi
-                </label>
-                <div className="relative">
-                  <MapPin
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
-                    aria-hidden="true"
-                  />
-                  <select
-                    value={
-                      customLocations[myRow.coach_id]
-                        ? "__custom__"
-                        : COACH_TRAINING_LOCATIONS.includes(myDraft.location)
-                        ? myDraft.location
-                        : "__custom__"
-                    }
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === "__custom__") {
-                        setCustomLocations((prev) => ({
-                          ...prev,
-                          [myRow.coach_id]: true,
-                        }));
+            <div className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:mx-6 sm:p-5">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Kelas
+                  </label>
+                  <div className="relative">
+                    <Waves
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                      aria-hidden="true"
+                    />
+                    <select
+                      value={myDraft.class_id ?? ""}
+                      onChange={(e) =>
                         updateDraft(myRow.coach_id, {
-                          location: COACH_TRAINING_LOCATIONS.includes(
-                            myDraft.location
-                          )
-                            ? ""
-                            : myDraft.location,
-                        });
-                      } else {
-                        setCustomLocations((prev) => ({
-                          ...prev,
-                          [myRow.coach_id]: false,
-                        }));
-                        updateDraft(myRow.coach_id, { location: val });
+                          class_id: e.target.value
+                            ? Number(e.target.value)
+                            : null,
+                        })
                       }
-                    }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
-                  >
-                    {COACH_TRAINING_LOCATIONS.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                    <option value="__custom__">Lainnya</option>
-                  </select>
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                    >
+                      <option value="">Umum</option>
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                {(customLocations[myRow.coach_id] ||
-                  !COACH_TRAINING_LOCATIONS.includes(myDraft.location)) && (
-                  <input
-                    type="text"
-                    value={myDraft.location}
-                    onChange={(e) =>
-                      updateDraft(myRow.coach_id, { location: e.target.value })
-                    }
-                    placeholder="Ketik lokasi latihan..."
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-blue-600"
-                  />
-                )}
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">
-                  Materi Latihan
-                </label>
-                <div className="relative">
-                  <BookOpen
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="text"
-                    value={myDraft.session_topic}
-                    onChange={(e) =>
-                      updateDraft(myRow.coach_id, {
-                        session_topic: e.target.value,
-                      })
-                    }
-                    placeholder="Contoh: Teknik start & gaya bebas"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
-                  />
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Lokasi
+                  </label>
+                  <div className="relative">
+                    <MapPin
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                      aria-hidden="true"
+                    />
+                    <select
+                      value={
+                        customLocations[myRow.coach_id]
+                          ? "__custom__"
+                          : COACH_TRAINING_LOCATIONS.includes(myDraft.location)
+                          ? myDraft.location
+                          : "__custom__"
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "__custom__") {
+                          setCustomLocations((prev) => ({
+                            ...prev,
+                            [myRow.coach_id]: true,
+                          }));
+                          updateDraft(myRow.coach_id, {
+                            location: COACH_TRAINING_LOCATIONS.includes(
+                              myDraft.location
+                            )
+                              ? ""
+                              : myDraft.location,
+                          });
+                        } else {
+                          setCustomLocations((prev) => ({
+                            ...prev,
+                            [myRow.coach_id]: false,
+                          }));
+                          updateDraft(myRow.coach_id, { location: val });
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                    >
+                      {COACH_TRAINING_LOCATIONS.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                      <option value="__custom__">Lainnya</option>
+                    </select>
+                  </div>
+                  {(customLocations[myRow.coach_id] ||
+                    !COACH_TRAINING_LOCATIONS.includes(myDraft.location)) && (
+                    <input
+                      type="text"
+                      value={myDraft.location}
+                      onChange={(e) =>
+                        updateDraft(myRow.coach_id, {
+                          location: e.target.value,
+                        })
+                      }
+                      placeholder="Ketik lokasi latihan..."
+                      className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-blue-600"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Materi Latihan
+                  </label>
+                  <div className="relative">
+                    <BookOpen
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-600"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={myDraft.session_topic}
+                      onChange={(e) =>
+                        updateDraft(myRow.coach_id, {
+                          session_topic: e.target.value,
+                        })
+                      }
+                      placeholder="Contoh: Teknik start & gaya bebas"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Tombol Datang & Pulang */}
-            <div className="mx-4 mt-3 grid grid-cols-2 gap-3 pb-4">
+            <div className="mx-4 mt-4 grid grid-cols-2 gap-3 sm:mx-6 sm:gap-4">
               <button
                 type="button"
                 disabled={savingId === myRow.coach_id}
                 onClick={() => openCamera(myRow.coach_id, "datang")}
-                className="flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-100 px-4 py-3.5 text-base font-extrabold text-emerald-950 transition hover:bg-emerald-200 active:scale-[0.99] disabled:opacity-60"
+                className="flex min-h-14 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-100 px-4 py-3.5 text-base font-extrabold text-emerald-950 transition hover:bg-emerald-200 active:scale-[0.99] disabled:opacity-60"
               >
                 <LogIn className="h-5 w-5 text-blue-700" aria-hidden="true" />
                 <span>Datang</span>
@@ -755,7 +811,7 @@ export function CoachAttendancePage({ user }: { user: User }) {
                 type="button"
                 disabled={savingId === myRow.coach_id}
                 onClick={() => openCamera(myRow.coach_id, "pulang")}
-                className="flex min-h-13 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-rose-300 bg-rose-100 px-4 py-3.5 text-base font-extrabold text-rose-950 transition hover:bg-rose-200 active:scale-[0.99] disabled:opacity-60"
+                className="flex min-h-14 cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-rose-300 bg-rose-100 px-4 py-3.5 text-base font-extrabold text-rose-950 transition hover:bg-rose-200 active:scale-[0.99] disabled:opacity-60"
               >
                 <LogOut className="h-5 w-5 text-blue-700" aria-hidden="true" />
                 <span>Pulang</span>
@@ -763,11 +819,11 @@ export function CoachAttendancePage({ user }: { user: User }) {
             </div>
 
             {/* Opsi Izin / Sakit (jika berhalangan) */}
-            <div className="mx-4 mb-4">
+            <div className="mx-4 mt-3 mb-5 sm:mx-6">
               <button
                 type="button"
                 onClick={() => setLeaveOpen((v) => !v)}
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 {leaveOpen
                   ? "Tutup Form Izin / Sakit"
@@ -775,7 +831,7 @@ export function CoachAttendancePage({ user }: { user: User }) {
               </button>
 
               {leaveOpen && (
-                <div className="mt-2 space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="mt-2.5 space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="grid grid-cols-2 gap-2">
                     {(["izin", "sakit"] as const).map((st) => (
                       <button
@@ -1173,21 +1229,29 @@ export function CoachAttendancePage({ user }: { user: User }) {
                   playsInline
                   muted
                   autoPlay
-                  className={`h-full w-full object-cover ${
-                    cameraReady ? "block" : "hidden"
+                  className={`h-full w-full object-cover transition-opacity ${
+                    cameraReady ? "opacity-100" : "pointer-events-none opacity-0"
                   }`}
                 />
                 {!cameraReady && !cameraError && (
-                  <p className="text-xs font-medium text-slate-300">
+                  <p className="absolute text-xs font-medium text-slate-300">
                     Menyiapkan kamera...
                   </p>
                 )}
                 {cameraError && (
-                  <div className="p-6 text-center">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 p-6 text-center">
                     <Camera className="mx-auto h-8 w-8 text-slate-400" />
-                    <p className="mt-2 text-xs font-medium text-slate-200">
+                    <p className="mt-2 max-w-sm text-xs leading-relaxed font-medium text-slate-200">
                       {cameraError}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setCameraRetryTick((n) => n + 1)}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Coba Lagi Kamera
+                    </button>
                   </div>
                 )}
               </div>

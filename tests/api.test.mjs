@@ -425,6 +425,20 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       coachToken
     );
     assert.equal(compRes.status, 201);
+    assert.ok(compRes.data.competition.student_gender);
+
+    const compByGender = await request(
+      "GET",
+      `/api/competitions?gender=${compRes.data.competition.student_gender}`,
+      null,
+      coachToken
+    );
+    assert.equal(compByGender.status, 200);
+    assert.ok(
+      compByGender.data.competitions.some(
+        (c) => c.id === compRes.data.competition.id
+      )
+    );
   });
 
   it("scopes parent portal strictly to own child and blocks admin endpoints", async () => {

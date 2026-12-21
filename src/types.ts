@@ -236,6 +236,7 @@ export interface CompetitionRecord {
   id: number;
   student_id: number;
   student_name: string;
+  student_gender?: "L" | "P";
   nis: string;
   class_name: string;
   competition_name: string;

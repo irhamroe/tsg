@@ -13,13 +13,14 @@ const STROKES = [
   "Gaya Kupu-Kupu",
   "Gaya Ganti",
 ];
-const DISTANCES = [25, 50, 100, 200, 400];
+const DISTANCES = [50, 100, 200, 400, 800, 1500];
 
 export function CompetitionsPage({ user }: { user: User }) {
   const { setToast, confirmDialog } = useAppAlert();
   const [records, setRecords] = useState<CompetitionRecord[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentFilter, setStudentFilter] = useState("all");
+  const [genderFilter, setGenderFilter] = useState("all");
   const [strokeFilter, setStrokeFilter] = useState("Gaya Bebas");
   const [distFilter, setDistFilter] = useState("50");
   const [loading, setLoading] = useState(true);
@@ -126,7 +127,19 @@ export function CompetitionsPage({ user }: { user: User }) {
     await loadAll();
   }
 
+  const filteredStudents =
+    genderFilter === "all"
+      ? students
+      : students.filter((s) => s.gender === genderFilter);
+
+  const getRecordGender = (r: CompetitionRecord): string =>
+    r.student_gender ||
+    students.find((s) => s.id === r.student_id)?.gender ||
+    "";
+
   const chartRecords = records.filter((r) => {
+    if (genderFilter !== "all" && getRecordGender(r) !== genderFilter)
+      return false;
     if (studentFilter !== "all" && r.student_id !== Number(studentFilter))
       return false;
     if (strokeFilter !== "all" && r.stroke !== strokeFilter) return false;
@@ -134,8 +147,18 @@ export function CompetitionsPage({ user }: { user: User }) {
     return true;
   });
 
+  const tableRecords =
+    genderFilter === "all"
+      ? records
+      : records.filter((r) => getRecordGender(r) === genderFilter);
+
   const selectedStudentName =
-    students.find((s) => s.id === Number(studentFilter))?.name || "Semua Atlet";
+    students.find((s) => s.id === Number(studentFilter))?.name ||
+    (genderFilter === "L"
+      ? "Semua Atlet Putra"
+      : genderFilter === "P"
+      ? "Semua Atlet Putri"
+      : "Semua Atlet");
 
   return (
     <div className="space-y-5">
@@ -162,7 +185,7 @@ export function CompetitionsPage({ user }: { user: User }) {
       </div>
 
       {/* Filter Grafik */}
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-500">
             Pilih Atlet / Siswa
@@ -173,11 +196,37 @@ export function CompetitionsPage({ user }: { user: User }) {
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
           >
             <option value="all">Semua Atlet</option>
-            {students.map((s) => (
+            {filteredStudents.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.class_name})
               </option>
             ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-500">
+            Jenis Kelamin
+          </label>
+          <select
+            value={genderFilter}
+            onChange={(e) => {
+              const nextGender = e.target.value;
+              setGenderFilter(nextGender);
+              if (nextGender !== "all" && studentFilter !== "all") {
+                const currentStu = students.find(
+                  (s) => s.id === Number(studentFilter)
+                );
+                if (currentStu && currentStu.gender !== nextGender) {
+                  setStudentFilter("all");
+                }
+              }
+            }}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-500"
+          >
+            <option value="all">Semua Jenis Kelamin</option>
+            <option value="L">Laki-laki (Putra)</option>
+            <option value="P">Perempuan (Putri)</option>
           </select>
         </div>
 
@@ -230,7 +279,7 @@ export function CompetitionsPage({ user }: { user: User }) {
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="border-b border-slate-200 px-5 py-3">
           <h2 className="text-sm font-bold text-slate-800">
-            Riwayat Hasil Kejuaraan ({records.length} catatan)
+            Riwayat Hasil Kejuaraan ({tableRecords.length} catatan)
           </h2>
         </div>
         <table className="w-full text-left text-sm">
@@ -253,14 +302,14 @@ export function CompetitionsPage({ user }: { user: User }) {
                   Memuat data kejuaraan...
                 </td>
               </tr>
-            ) : records.length === 0 ? (
+            ) : tableRecords.length === 0 ? (
               <tr>
                 <td colSpan={8} className="p-6 text-center text-slate-500">
                   Belum ada data kejuaraan.
                 </td>
               </tr>
             ) : (
-              [...records].reverse().map((r) => (
+              [...tableRecords].reverse().map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-3 text-xs text-slate-600">
                     {formatDateIndo(r.competition_date)}

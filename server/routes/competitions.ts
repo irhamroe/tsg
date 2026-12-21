@@ -6,10 +6,11 @@ const router = Router();
 router.use(requireAuth);
 
 router.get("/", (req, res) => {
-  const { student_id, stroke, distance_m } = req.query as {
+  const { student_id, stroke, distance_m, gender } = req.query as {
     student_id?: string;
     stroke?: string;
     distance_m?: string;
+    gender?: string;
   };
   const db = getDb();
   const conditions: string[] = [];
@@ -27,6 +28,10 @@ router.get("/", (req, res) => {
     params.push(Number(student_id));
   }
 
+  if (gender === "L" || gender === "P") {
+    conditions.push("s.gender = ?");
+    params.push(gender);
+  }
   if (stroke && stroke !== "all") {
     conditions.push("cp.stroke = ?");
     params.push(stroke);
@@ -40,7 +45,7 @@ router.get("/", (req, res) => {
 
   const rows = db
     .prepare(
-      `SELECT cp.*, s.nis, s.name as student_name, cl.name as class_name
+      `SELECT cp.*, s.nis, s.name as student_name, s.gender as student_gender, cl.name as class_name
        FROM competitions cp
        JOIN students s ON s.id = cp.student_id
        JOIN classes cl ON cl.id = s.class_id
@@ -129,7 +134,7 @@ router.post("/", requireRole("admin", "coach"), (req, res) => {
 
   const created = db
     .prepare(
-      `SELECT cp.*, s.nis, s.name as student_name, cl.name as class_name
+      `SELECT cp.*, s.nis, s.name as student_name, s.gender as student_gender, cl.name as class_name
        FROM competitions cp
        JOIN students s ON s.id = cp.student_id
        JOIN classes cl ON cl.id = s.class_id

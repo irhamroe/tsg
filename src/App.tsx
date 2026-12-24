@@ -139,7 +139,6 @@ function AppContent() {
     return (
       <LoginPage
         portalMode={portalScope}
-        onBackToWebsite={() => navigateView("website", "/")}
         onSuccess={(loggedInUser) => {
           setUser(loggedInUser);
           setPage(

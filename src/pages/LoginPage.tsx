@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Lock, User as UserIcon } from "lucide-react";
+import { Lock, User as UserIcon } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo";
 import { InlineAlert } from "../components/ModernAlertProvider";
 import { apiFetch, ApiError } from "../lib/api";
@@ -8,13 +8,11 @@ import type { User } from "../types";
 interface LoginPageProps {
   portalMode: "admin" | "member";
   onSuccess: (user: User) => void;
-  onBackToWebsite: () => void;
 }
 
 export function LoginPage({
   portalMode,
   onSuccess,
-  onBackToWebsite,
 }: LoginPageProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -42,15 +40,6 @@ export function LoginPage({
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-cyan-950 to-blue-950 px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/95 p-7 shadow-2xl backdrop-blur-md sm:p-9">
-        <button
-          type="button"
-          onClick={onBackToWebsite}
-          className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 hover:text-cyan-800 cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Kembali ke Website Company Profile
-        </button>
-
         <div className="text-center">
           <div className="flex justify-center">
             <BrandLogo size="xl" className="shadow-md border border-slate-100" />
@@ -60,20 +49,6 @@ export function LoginPage({
           </h1>
           <p className="font-brand-sub mt-0.5 text-[10px] font-bold uppercase text-slate-500">
             SWIMMING CLUB
-          </p>
-          <span
-            className={`mt-3 inline-block rounded-lg px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${
-              isAdminPortal
-                ? "bg-indigo-50 text-indigo-800 border border-indigo-200"
-                : "bg-sky-50 text-sky-800 border border-sky-200"
-            }`}
-          >
-            {isAdminPortal ? "Portal Admin" : "Portal Atlet & Pelatih"}
-          </span>
-          <p className="mt-2 text-sm text-slate-600">
-            {isAdminPortal
-              ? "Masuk khusus Admin Club Renang Tirta Sani Gemilang"
-              : "Masuk sebagai Atlet / Orang Tua atau Pelatih"}
           </p>
         </div>
 
@@ -120,11 +95,7 @@ export function LoginPage({
             disabled={loading}
             className="w-full rounded-xl bg-gradient-to-r from-[#153c78] to-[#0097b2] py-2.5 text-sm font-bold text-white shadow-md shadow-cyan-600/25 hover:opacity-95 disabled:opacity-60 cursor-pointer"
           >
-            {loading
-              ? "Memproses..."
-              : isAdminPortal
-              ? "Masuk ke Panel Admin"
-              : "Masuk ke Portal"}
+            {loading ? "Memproses..." : "Masuk"}
           </button>
         </form>
 

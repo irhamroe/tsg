@@ -1255,9 +1255,7 @@ export function ParentPortalPage() {
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-blue-700 disabled:opacity-60"
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
-                {savingProfile
-                  ? "Menyimpan..."
-                  : "Simpan Kelengkapan Data Atlet"}
+                {savingProfile ? "Menyimpan..." : "Simpan"}
               </button>
             </div>
           </form>

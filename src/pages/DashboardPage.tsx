@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowRight,
   Award,
+  BellRing,
   CalendarCheck,
   CreditCard,
   LayoutGrid,
   TrendingUp,
   UserCheck,
+  UserPlus,
   Users,
   Wallet,
   Waves,
@@ -114,6 +117,62 @@ export function DashboardPage({ user, onNavigate }: DashboardPageProps) {
           </div>
         </div>
       </div>
+
+      {isAdmin && (data.new_registrations_count ?? 0) > 0 && (
+        <div
+          role="status"
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-xs lg:flex-row lg:items-center"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-100 text-amber-800">
+              <BellRing className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-extrabold text-amber-950">
+                  Notifikasi Pendaftar Baru
+                </p>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                  <UserPlus className="h-3 w-3" aria-hidden="true" />
+                  {data.new_registrations_count} Pendaftar Baru
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-amber-900">
+                Ada calon atlet baru yang mengirim formulir pendaftaran dan menunggu verifikasi admin:
+              </p>
+              {data.new_registrations && data.new_registrations.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {data.new_registrations.map((reg) => (
+                    <span
+                      key={reg.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800"
+                    >
+                      <span className="font-mono font-bold text-blue-700">
+                        {reg.reg_no}
+                      </span>
+                      <span>• {reg.full_name}</span>
+                      {(reg.training_location || reg.desired_class_name) && (
+                        <span className="text-slate-500">
+                          ({[reg.desired_class_name, reg.training_location].filter(Boolean).join(" - ")})
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("registrations-list")}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-amber-700 px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-800 lg:self-center cursor-pointer"
+          >
+            Lihat Pendaftar Baru
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {user.role === "coach" && (
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">

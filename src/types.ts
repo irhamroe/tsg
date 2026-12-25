@@ -433,6 +433,15 @@ export interface DashboardData {
     student_name: string;
     class_name: string;
   }>;
+  new_registrations_count?: number;
+  new_registrations?: Array<{
+    id: number;
+    reg_no: string;
+    full_name: string;
+    training_location: string;
+    desired_class_name: string | null;
+    created_at: string;
+  }>;
 }
 
 export interface UserAccountItem {

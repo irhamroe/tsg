@@ -5,6 +5,50 @@ import { getDb } from "../db.js";
 const router = Router();
 router.use(requireAuth, requireRole("parent"));
 
+const DAY_NAMES_ID = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+];
+
+function getWibToday(): { ymd: string; ym: string; dayIndex: number; dayName: string } {
+  const wib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const y = wib.getUTCFullYear();
+  const m = String(wib.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(wib.getUTCDate()).padStart(2, "0");
+  const dayIndex = wib.getUTCDay();
+  return {
+    ymd: `${y}-${m}-${d}`,
+    ym: `${y}-${m}`,
+    dayIndex,
+    dayName: DAY_NAMES_ID[dayIndex] || "Senin",
+  };
+}
+
+function getLatestDateForWeekday(refYmd: string, targetDayName: string): string {
+  const targetIdx = DAY_NAMES_ID.indexOf(targetDayName);
+  if (targetIdx < 0) return refYmd;
+  const [y, m, d] = refYmd.split("-").map(Number);
+  const refUtc = new Date(Date.UTC(y, m - 1, d));
+  const refDay = refUtc.getUTCDay();
+  const diff = (refDay - targetIdx + 7) % 7;
+  const matched = new Date(refUtc.getTime() - diff * 24 * 60 * 60 * 1000);
+  return `${matched.getUTCFullYear()}-${String(matched.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    matched.getUTCDate()
+  ).padStart(2, "0")}`;
+}
+
+function getWeekdayNameFromYmd(ymd: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((ymd || "").slice(0, 10));
+  if (!match) return "";
+  const dt = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return DAY_NAMES_ID[dt.getUTCDay()] || "";
+}
+
 router.get("/overview", (req, res) => {
   const studentId = req.user?.student_id;
   if (!studentId) {
@@ -13,6 +57,7 @@ router.get("/overview", (req, res) => {
   }
 
   const db = getDb();
+  const wibToday = getWibToday();
   const student = db
     .prepare(
       `SELECT s.*, c.name as class_name, c.category as class_category,
@@ -41,32 +86,109 @@ router.get("/overview", (req, res) => {
            WHEN 'Kamis' THEN 4 WHEN 'Jumat' THEN 5 WHEN 'Sabtu' THEN 6 ELSE 7
          END, sc.start_time ASC`
     )
-    .all(student.class_id);
+    .all(student.class_id) as Array<{
+    id: number;
+    class_id: number;
+    coach_id: number | null;
+    day_of_week: string;
+    start_time: string;
+    end_time: string;
+    location: string;
+    class_name: string;
+    coach_name: string | null;
+  }>;
 
-  const attendance = db
+  const allAttendance = db
     .prepare(
-      `SELECT sa.id, sa.date, sa.status, sa.notes, cl.name as class_name
+      `SELECT sa.id, sa.date, sa.status, sa.notes, sa.updated_at, cl.name as class_name
        FROM student_attendance sa
        JOIN classes cl ON cl.id = sa.class_id
        WHERE sa.student_id = ?
-       ORDER BY sa.date DESC
-       LIMIT 30`
+       ORDER BY sa.date DESC`
     )
-    .all(studentId);
+    .all(studentId) as Array<{
+    id: number;
+    date: string;
+    status: "hadir" | "izin" | "sakit" | "alpha";
+    notes: string;
+    updated_at: string;
+    class_name: string;
+  }>;
 
-  const attendanceStats = db
-    .prepare(
-      `SELECT
-        COALESCE(SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END), 0) as hadir,
-        COALESCE(SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END), 0) as izin,
-        COALESCE(SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END), 0) as sakit,
-        COALESCE(SUM(CASE WHEN status = 'alpha' THEN 1 ELSE 0 END), 0) as alpha
-       FROM student_attendance
-       WHERE student_id = ?`
-    )
-    .get(studentId);
+  const attendanceByDate = new Map(allAttendance.map((a) => [a.date, a]));
+  const scheduleByDay = new Map<string, (typeof schedules)[number]>();
+  for (const sc of schedules) {
+    if (!scheduleByDay.has(sc.day_of_week)) {
+      scheduleByDay.set(sc.day_of_week, sc);
+    }
+  }
 
-  const payments = db
+  const scheduleAttendance = schedules.map((sc) => {
+    const scheduledDate = getLatestDateForWeekday(wibToday.ymd, sc.day_of_week);
+    const matchedAtt = attendanceByDate.get(scheduledDate);
+    return {
+      schedule_id: sc.id,
+      day_of_week: sc.day_of_week,
+      start_time: sc.start_time,
+      end_time: sc.end_time,
+      location: sc.location,
+      coach_name: sc.coach_name,
+      scheduled_date: scheduledDate,
+      is_today: sc.day_of_week === wibToday.dayName,
+      attendance_status: matchedAtt?.status ?? null,
+      attendance_notes: matchedAtt?.notes ?? "",
+    };
+  });
+
+  const attendance = allAttendance.slice(0, 60).map((a) => {
+    const dayName = getWeekdayNameFromYmd(a.date);
+    const matchedSchedule = scheduleByDay.get(dayName);
+    return {
+      ...a,
+      day_of_week: dayName,
+      schedule_time: matchedSchedule
+        ? `${matchedSchedule.start_time} - ${matchedSchedule.end_time} WIB`
+        : "",
+      schedule_location: matchedSchedule?.location || "",
+      coach_name: matchedSchedule?.coach_name || "",
+    };
+  });
+
+  const attendanceStats = {
+    hadir: 0,
+    izin: 0,
+    sakit: 0,
+    alpha: 0,
+    total_recorded: allAttendance.length,
+  };
+  const monthlyRecapMap = new Map<
+    string,
+    { month: string; hadir: number; izin: number; sakit: number; alpha: number; total: number }
+  >();
+  for (const a of allAttendance) {
+    if (a.status === "hadir") attendanceStats.hadir++;
+    else if (a.status === "izin") attendanceStats.izin++;
+    else if (a.status === "sakit") attendanceStats.sakit++;
+    else if (a.status === "alpha") attendanceStats.alpha++;
+
+    const ym = a.date.slice(0, 7);
+    const mRecap = monthlyRecapMap.get(ym) ?? {
+      month: ym,
+      hadir: 0,
+      izin: 0,
+      sakit: 0,
+      alpha: 0,
+      total: 0,
+    };
+    mRecap[a.status]++;
+    mRecap.total++;
+    monthlyRecapMap.set(ym, mRecap);
+  }
+  const attendanceMonthlyRecap = Array.from(monthlyRecapMap.values()).sort((a, b) =>
+    b.month.localeCompare(a.month)
+  );
+
+  const paymentsRaw = db
     .prepare(
       `SELECT p.*, s.nis, s.name as student_name, s.parent_name, s.parent_phone,
         c.name as class_name, u.name as recorded_by_name
@@ -77,7 +199,56 @@ router.get("/overview", (req, res) => {
        WHERE p.student_id = ?
        ORDER BY p.billing_month DESC, p.id DESC`
     )
-    .all(studentId);
+    .all(studentId) as Array<{
+    id: number;
+    invoice_no: string;
+    receipt_no: string | null;
+    billing_month: string;
+    bill_type: "reguler" | "cuti";
+    base_amount: number;
+    discount_amount: number;
+    amount: number;
+    paid_amount: number;
+    status: "belum_lunas" | "sebagian" | "lunas";
+    payment_method: string;
+    paid_at: string;
+    notes: string;
+  }>;
+
+  const payments = paymentsRaw.map((p) => {
+    const dueDate = `${p.billing_month}-10`;
+    const remaining = Math.max(0, p.amount - p.paid_amount);
+    const isUnpaid = p.status !== "lunas" && remaining > 0;
+    const isOverdue = isUnpaid && wibToday.ymd >= dueDate;
+    return {
+      ...p,
+      due_date: dueDate,
+      remaining_amount: remaining,
+      is_overdue: isOverdue,
+    };
+  });
+
+  const paymentSummary = {
+    total_bills: payments.length,
+    total_billed: payments.reduce((sum, p) => sum + p.amount, 0),
+    total_discount: payments.reduce((sum, p) => sum + (p.discount_amount || 0), 0),
+    total_paid: payments.reduce((sum, p) => sum + p.paid_amount, 0),
+    total_outstanding: payments.reduce((sum, p) => sum + p.remaining_amount, 0),
+    lunas_count: payments.filter((p) => p.status === "lunas").length,
+    unpaid_count: payments.filter((p) => p.status !== "lunas").length,
+    overdue_count: payments.filter((p) => p.is_overdue).length,
+    due_alerts: payments
+      .filter((p) => p.status !== "lunas" && p.remaining_amount > 0)
+      .map((p) => ({
+        id: p.id,
+        invoice_no: p.invoice_no,
+        billing_month: p.billing_month,
+        due_date: p.due_date,
+        remaining_amount: p.remaining_amount,
+        status: p.status,
+        is_overdue: p.is_overdue,
+      })),
+  };
 
   const reports = db
     .prepare(
@@ -121,11 +292,16 @@ router.get("/overview", (req, res) => {
     .all(studentId);
 
   res.json({
+    today: wibToday.ymd,
+    today_day_name: wibToday.dayName,
     student,
     schedules,
+    schedule_attendance: scheduleAttendance,
     attendance,
     attendance_stats: attendanceStats,
+    attendance_monthly_recap: attendanceMonthlyRecap,
     payments,
+    payment_summary: paymentSummary,
     reports,
     competitions,
     leaves,

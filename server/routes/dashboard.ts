@@ -100,8 +100,29 @@ router.get("/", (req, res) => {
 
   let sppSummary = null;
   let recentPayments: unknown[] = [];
+  let newRegistrationsCount = 0;
+  let newRegistrations: unknown[] = [];
 
   if (req.user?.role === "admin") {
+    const regCountRow = db
+      .prepare("SELECT COUNT(*) as cnt FROM registrations WHERE status = 'baru'")
+      .get() as { cnt: number };
+    newRegistrationsCount = regCountRow.cnt;
+
+    if (newRegistrationsCount > 0) {
+      newRegistrations = db
+        .prepare(
+          `SELECT r.id, r.reg_no, r.full_name, r.training_location, r.created_at,
+            c.name as desired_class_name
+           FROM registrations r
+           LEFT JOIN classes c ON c.id = r.desired_class_id
+           WHERE r.status = 'baru'
+           ORDER BY r.id DESC
+           LIMIT 5`
+        )
+        .all();
+    }
+
     const sppRows = db
       .prepare(
         `SELECT amount, paid_amount, status
@@ -154,6 +175,8 @@ router.get("/", (req, res) => {
     classes_breakdown: classesBreakdown,
     spp_summary: sppSummary,
     recent_payments: recentPayments,
+    new_registrations_count: newRegistrationsCount,
+    new_registrations: newRegistrations,
   });
 });
 

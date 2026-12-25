@@ -446,9 +446,40 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.equal(overview.status, 200);
     assert.ok(overview.data.student.name);
     assert.ok(Array.isArray(overview.data.schedules));
+    assert.ok(Array.isArray(overview.data.schedule_attendance));
+    assert.ok(Array.isArray(overview.data.attendance_monthly_recap));
     assert.ok(Array.isArray(overview.data.payments));
+    assert.equal(typeof overview.data.payment_summary.total_billed, "number");
+    assert.ok(Array.isArray(overview.data.payment_summary.due_alerts));
     assert.ok(Array.isArray(overview.data.reports));
     assert.ok(Array.isArray(overview.data.competitions));
+
+    // Generate overdue SPP bill (2025-11) for own athlete -> due_alerts marks it overdue
+    const dueGen = await request(
+      "POST",
+      "/api/spp/generate",
+      {
+        billing_month: "2025-11",
+        items: [{ student_id: overview.data.student.id, discount_amount: 0 }],
+      },
+      adminToken
+    );
+    assert.equal(dueGen.status, 200);
+
+    const overviewWithDue = await request(
+      "GET",
+      "/api/parent/overview",
+      null,
+      parentToken
+    );
+    assert.equal(overviewWithDue.status, 200);
+    assert.ok(overviewWithDue.data.payment_summary.overdue_count >= 1);
+    const overdueBill = overviewWithDue.data.payment_summary.due_alerts.find(
+      (b) => b.billing_month === "2025-11"
+    );
+    assert.ok(overdueBill);
+    assert.equal(overdueBill.is_overdue, true);
+    assert.equal(overdueBill.due_date, "2025-11-10");
 
     // Parent/athlete updates own profile completeness fields
     const profRes = await request(
@@ -556,6 +587,19 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     assert.ok(submit.data.registration.student_photo.startsWith("data:image/"));
     assert.match(submit.data.registration.reg_no, /^REG-\d{6}-\d{4}$/);
     const regId = submit.data.registration.id;
+
+    // Admin dashboard notifies about new registrations with status 'baru'
+    const adminDash = await request(
+      "GET",
+      "/api/dashboard",
+      null,
+      adminToken
+    );
+    assert.equal(adminDash.status, 200);
+    assert.ok(adminDash.data.new_registrations_count >= 1);
+    assert.ok(
+      adminDash.data.new_registrations.some((r) => r.id === regId)
+    );
 
     // Second registration for same full location should be rejected
     const fullReject = await request("POST", "/api/public/registrations", {

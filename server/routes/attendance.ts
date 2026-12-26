@@ -96,7 +96,7 @@ router.post("/students", requireRole("admin", "coach"), (req, res) => {
     date?: string;
     records?: Array<{
       student_id: number;
-      status: string;
+      status: string | null;
       notes?: string;
     }>;
   };
@@ -108,7 +108,12 @@ router.post("/students", requireRole("admin", "coach"), (req, res) => {
   }
 
   for (const item of records) {
-    if (!item.student_id || !VALID_STATUSES.has(item.status)) {
+    if (
+      !item.student_id ||
+      (item.status !== null &&
+        item.status !== "" &&
+        !VALID_STATUSES.has(item.status))
+    ) {
       res.status(400).json({
         error: "Status absensi siswa harus salah satu dari: hadir, izin, sakit, alpha.",
       });
@@ -118,6 +123,9 @@ router.post("/students", requireRole("admin", "coach"), (req, res) => {
 
   const db = getDb();
   const findStudent = db.prepare("SELECT id, class_id FROM students WHERE id = ?");
+  const delStmt = db.prepare(
+    "DELETE FROM student_attendance WHERE student_id = ? AND date = ?"
+  );
   const upsert = db.prepare(
     `INSERT INTO student_attendance (student_id, class_id, date, status, notes, recorded_by, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
@@ -136,6 +144,10 @@ router.post("/students", requireRole("admin", "coach"), (req, res) => {
         | { id: number; class_id: number }
         | undefined;
       if (!stu) continue;
+      if (item.status === null || item.status === "") {
+        delStmt.run(stu.id, targetDate);
+        continue;
+      }
       upsert.run(
         stu.id,
         stu.class_id,

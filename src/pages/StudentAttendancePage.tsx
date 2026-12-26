@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Calendar, CheckCheck, Pencil, Save, Search, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Calendar,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Save,
+  Search,
+} from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { currentYm, formatMonthIndo, todayYmd } from "../lib/format";
 import type {
@@ -17,9 +24,8 @@ interface LocalEntry {
   notes: string;
 }
 
-export function StudentAttendancePage({ user }: { user: User }) {
-  const { setToast, confirmDialog } = useAppAlert();
-  const isAdmin = user.role === "admin";
+export function StudentAttendancePage(_props: { user: User }) {
+  const { setToast } = useAppAlert();
   const [tab, setTab] = useState<"harian" | "rekap">("harian");
   const [date, setDate] = useState(todayYmd());
   const [month, setMonth] = useState(currentYm());
@@ -31,14 +37,8 @@ export function StudentAttendancePage({ user }: { user: User }) {
   const [drafts, setDrafts] = useState<Record<number, LocalEntry>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [editItem, setEditItem] = useState<{
-    attendance_id: number;
-    student_name: string;
-    nis: string;
-    status: AttendanceStatus;
-    notes: string;
-  } | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(20);
 
   useEffect(() => {
     apiFetch<{ classes: SwimClass[] }>("/api/classes")
@@ -87,7 +87,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
     setDrafts((prev) => ({
       ...prev,
       [studentId]: {
-        status,
+        status: prev[studentId]?.status === status ? null : status,
         notes: prev[studentId]?.notes || "",
       },
     }));
@@ -110,18 +110,22 @@ export function StudentAttendancePage({ user }: { user: User }) {
   }
 
   async function saveAttendance() {
+    const savedMap = new Map(rows.map((r) => [r.student_id, r.status]));
     const records = Object.entries(drafts)
-      .filter(([, entry]) => entry.status !== null)
+      .filter(
+        ([sid, entry]) =>
+          entry.status !== null || savedMap.get(Number(sid)) !== null
+      )
       .map(([sid, entry]) => ({
         student_id: Number(sid),
-        status: entry.status as AttendanceStatus,
+        status: entry.status,
         notes: entry.notes,
       }));
 
     if (records.length === 0) {
       setToast({
         type: "err",
-        text: "Pilih status kehadiran minimal satu siswa sebelum menyimpan.",
+        text: "Pilih status kehadiran minimal satu atlet sebelum menyimpan.",
       });
       return;
     }
@@ -133,9 +137,14 @@ export function StudentAttendancePage({ user }: { user: User }) {
         method: "POST",
         body: JSON.stringify({ date, records }),
       });
+      const clearedCount = records.filter((r) => r.status === null).length;
+      const savedCount = records.length - clearedCount;
       setToast({
         type: "ok",
-        text: `Berhasil menyimpan absensi ${records.length} siswa.`,
+        text:
+          clearedCount > 0
+            ? `Absensi diperbarui (${savedCount} tersimpan, ${clearedCount} dihapus).`
+            : `Berhasil menyimpan absensi ${savedCount} atlet.`,
       });
       await loadDaily();
     } catch (err) {
@@ -145,68 +154,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
       });
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleSaveEdit(e: FormEvent) {
-    e.preventDefault();
-    if (!editItem) return;
-    setSavingEdit(true);
-    setToast(null);
-    try {
-      await apiFetch(`/api/attendance/students/${editItem.attendance_id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          status: editItem.status,
-          notes: editItem.notes,
-        }),
-      });
-      setToast({
-        type: "ok",
-        text: `Status absensi ${editItem.student_name} berhasil diperbarui.`,
-      });
-      setEditItem(null);
-      await loadDaily();
-    } catch (err) {
-      setToast({
-        type: "err",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : "Gagal memperbarui absensi atlet.",
-      });
-    } finally {
-      setSavingEdit(false);
-    }
-  }
-
-  async function handleDeleteAttendance(row: StudentAttendanceRow) {
-    if (!row.attendance_id) return;
-    const confirmed = await confirmDialog({
-      title: "Hapus Data Absensi Atlet",
-      message: `Hapus catatan absensi ${row.student_name} pada tanggal ${date}?`,
-      confirmLabel: "Ya, Hapus",
-      variant: "danger",
-    });
-    if (!confirmed) return;
-    setToast(null);
-    try {
-      await apiFetch(`/api/attendance/students/${row.attendance_id}`, {
-        method: "DELETE",
-      });
-      setToast({
-        type: "ok",
-        text: `Catatan absensi ${row.student_name} berhasil dihapus.`,
-      });
-      await loadDaily();
-    } catch (err) {
-      setToast({
-        type: "err",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : "Gagal menghapus absensi atlet.",
-      });
     }
   }
 
@@ -223,6 +170,110 @@ export function StudentAttendancePage({ user }: { user: User }) {
       r.student_name.toLowerCase().includes(search.toLowerCase()) ||
       r.nis.toLowerCase().includes(search.toLowerCase())
   );
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, date, month, classFilter, search, pageSize]);
+
+  const activeTotal = tab === "harian" ? filteredRows.length : filteredRecap.length;
+  const effectivePageSize = pageSize === 0 ? Math.max(1, activeTotal) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(activeTotal / effectivePageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * effectivePageSize;
+  const endIndex = Math.min(startIndex + effectivePageSize, activeTotal);
+
+  const pagedRows =
+    pageSize === 0 ? filteredRows : filteredRows.slice(startIndex, endIndex);
+  const pagedRecap =
+    pageSize === 0 ? filteredRecap : filteredRecap.slice(startIndex, endIndex);
+
+  const renderPagination = () => {
+    if (activeTotal === 0) return null;
+    const pages: Array<number | "ellipsis"> = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (safePage > 3) pages.push("ellipsis");
+      const lo = Math.max(2, safePage - 1);
+      const hi = Math.min(totalPages - 1, safePage + 1);
+      for (let i = lo; i <= hi; i++) pages.push(i);
+      if (safePage < totalPages - 2) pages.push("ellipsis");
+      pages.push(totalPages);
+    }
+
+    return (
+      <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3 text-slate-600 tabular-nums">
+          <span>
+            Menampilkan{" "}
+            <strong className="text-slate-900">
+              {startIndex + 1}–{endIndex}
+            </strong>{" "}
+            dari <strong className="text-slate-900">{activeTotal}</strong> atlet
+          </span>
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-slate-500">Per halaman:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              aria-label="Jumlah atlet per halaman"
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={0}>Semua</option>
+            </select>
+          </label>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Halaman sebelumnya"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            {pages.map((item, i) =>
+              item === "ellipsis" ? (
+                <span key={`el-${i}`} className="px-1.5 text-slate-400">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setPage(item)}
+                  aria-current={item === safePage ? "page" : undefined}
+                  className={`inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-bold tabular-nums transition cursor-pointer ${
+                    item === safePage
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {item}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Halaman berikutnya"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const counts = filteredRows.reduce(
     (acc, r) => {
@@ -436,15 +487,10 @@ export function StudentAttendancePage({ user }: { user: User }) {
                             <th className="w-80 px-4 py-3 text-center">
                               Kehadiran
                             </th>
-                            {isAdmin && (
-                              <th className="w-24 px-4 py-3 text-right">
-                                Aksi
-                              </th>
-                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {filteredRows.map((row, idx) => {
+                          {pagedRows.map((row, idx) => {
                             const current = drafts[row.student_id]?.status ?? null;
                             const rowTint =
                               current === "hadir"
@@ -462,7 +508,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                 className={`transition-colors hover:bg-slate-50/80 ${rowTint}`}
                               >
                                 <td className="px-4 py-3 text-center text-xs font-semibold text-slate-400 tabular-nums">
-                                  {idx + 1}
+                                  {startIndex + idx + 1}
                                 </td>
                                 <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
                                   {row.nis}
@@ -507,6 +553,11 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                       <button
                                         key={s.val}
                                         type="button"
+                                        title={
+                                          current === s.val
+                                            ? `Klik lagi untuk menghapus status ${s.label}`
+                                            : `Tandai ${s.label}`
+                                        }
                                         onClick={() =>
                                           setStatus(row.student_id, s.val)
                                         }
@@ -521,44 +572,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                     ))}
                                   </div>
                                 </td>
-                                {isAdmin && (
-                                  <td className="px-4 py-3">
-                                    {row.attendance_id ? (
-                                      <div className="flex items-center justify-end gap-1">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setEditItem({
-                                              attendance_id: row.attendance_id!,
-                                              student_name: row.student_name,
-                                              nis: row.nis,
-                                              status: row.status || "hadir",
-                                              notes: row.notes || "",
-                                            })
-                                          }
-                                          title="Ubah status absensi"
-                                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleDeleteAttendance(row)
-                                          }
-                                          title="Hapus absensi atlet"
-                                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
-                                        >
-                                          <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <div className="text-right text-[11px] text-slate-300">
-                                        —
-                                      </div>
-                                    )}
-                                  </td>
-                                )}
                               </tr>
                             );
                           })}
@@ -568,7 +581,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
 
                     {/* Mobile: Compact Card List */}
                     <div className="divide-y divide-slate-100 md:hidden">
-                      {filteredRows.map((row, idx) => {
+                      {pagedRows.map((row, idx) => {
                         const current = drafts[row.student_id]?.status ?? null;
                         return (
                           <div key={row.student_id} className="space-y-3 p-4">
@@ -576,7 +589,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-xs font-semibold text-slate-400 tabular-nums">
-                                    {idx + 1}.
+                                    {startIndex + idx + 1}.
                                   </span>
                                   <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
                                     {row.nis}
@@ -621,6 +634,11 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                 <button
                                   key={s.val}
                                   type="button"
+                                  title={
+                                    current === s.val
+                                      ? `Klik lagi untuk menghapus status ${s.label}`
+                                      : `Tandai ${s.label}`
+                                  }
                                   onClick={() => setStatus(row.student_id, s.val)}
                                   className={`rounded-lg py-1.5 text-xs font-bold transition cursor-pointer ${
                                     current === s.val
@@ -632,39 +650,11 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                 </button>
                               ))}
                             </div>
-
-                            {isAdmin && row.attendance_id && (
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setEditItem({
-                                      attendance_id: row.attendance_id!,
-                                        student_name: row.student_name,
-                                        nis: row.nis,
-                                        status: row.status || "hadir",
-                                        notes: row.notes || "",
-                                      })
-                                    }
-                                    title="Ubah status absensi"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 cursor-pointer"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteAttendance(row)}
-                                    title="Hapus absensi atlet"
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 cursor-pointer"
-                                  >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            )}
                           </div>
                         );
                       })}
                     </div>
+                    {renderPagination()}
                   </>
                 );
               })()
@@ -705,7 +695,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
                   </td>
                 </tr>
               ) : (
-                filteredRecap.map((r) => (
+                pagedRecap.map((r) => (
                   <tr key={r.student_id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">
                       {r.nis}
@@ -734,91 +724,7 @@ export function StudentAttendancePage({ user }: { user: User }) {
               )}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {editItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !savingEdit) setEditItem(null);
-          }}
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Ubah Status Absensi Atlet
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {editItem.student_name} ({editItem.nis}) • {date}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={savingEdit}
-                onClick={() => setEditItem(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-600">
-                  Status Kehadiran
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(["hadir", "izin", "sakit", "alpha"] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setEditItem({ ...editItem, status: st })}
-                      className={`rounded-xl border py-2 text-xs font-bold capitalize cursor-pointer ${
-                        editItem.status === st
-                          ? "border-blue-600 bg-blue-600 text-white"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-600">
-                  Catatan
-                </label>
-                <input
-                  type="text"
-                  value={editItem.notes}
-                  onChange={(e) =>
-                    setEditItem({ ...editItem, notes: e.target.value })
-                  }
-                  placeholder="Catatan kehadiran..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-600"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={savingEdit}
-                  onClick={() => setEditItem(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingEdit}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingEdit ? "Menyimpan..." : "Simpan Perubahan"}
-                </button>
-              </div>
-            </form>
-          </div>
+          {!loading && renderPagination()}
         </div>
       )}
     </div>

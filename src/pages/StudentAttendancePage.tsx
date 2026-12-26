@@ -93,16 +93,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
     }));
   }
 
-  function setNotes(studentId: number, notes: string) {
-    setDrafts((prev) => ({
-      ...prev,
-      [studentId]: {
-        status: prev[studentId]?.status || "hadir",
-        notes,
-      },
-    }));
-  }
-
   function markAllPresent() {
     setDrafts((prev) => {
       const next = { ...prev };
@@ -431,17 +421,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
                   },
                 ];
 
-                const hasParentInfo = (r: StudentAttendanceRow) =>
-                  Boolean(r.parent_name?.trim() || r.parent_phone?.trim());
-
-                const formatParent = (r: StudentAttendanceRow) => {
-                  const name = r.parent_name?.trim();
-                  const phone = r.parent_phone?.trim();
-                  if (name && phone) return `Wali: ${name} (${phone})`;
-                  if (name) return `Wali: ${name}`;
-                  return `Wali: ${phone}`;
-                };
-
                 return (
                   <>
                     {/* Desktop: Clean Aligned Table */}
@@ -450,12 +429,13 @@ export function StudentAttendancePage({ user }: { user: User }) {
                         <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                           <tr>
                             <th className="w-12 px-4 py-3 text-center">No</th>
-                            <th className="px-4 py-3">Atlet</th>
+                            <th className="w-32 px-4 py-3">NIA</th>
+                            <th className="px-4 py-3">Nama Atlet</th>
+                            <th className="w-16 px-4 py-3 text-center">JK</th>
                             <th className="w-28 px-4 py-3">Kelas</th>
                             <th className="w-80 px-4 py-3 text-center">
                               Kehadiran
                             </th>
-                            <th className="w-56 px-4 py-3">Catatan</th>
                             {isAdmin && (
                               <th className="w-24 px-4 py-3 text-right">
                                 Aksi
@@ -466,7 +446,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
                         <tbody className="divide-y divide-slate-100">
                           {filteredRows.map((row, idx) => {
                             const current = drafts[row.student_id]?.status ?? null;
-                            const notes = drafts[row.student_id]?.notes ?? "";
                             const rowTint =
                               current === "hadir"
                                 ? "bg-emerald-50/25"
@@ -485,21 +464,29 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                 <td className="px-4 py-3 text-center text-xs font-semibold text-slate-400 tabular-nums">
                                   {idx + 1}
                                 </td>
+                                <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
+                                  {row.nis}
+                                </td>
                                 <td className="px-4 py-3">
                                   <p className="font-bold text-slate-900 leading-snug">
                                     {row.student_name}
                                   </p>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-                                    <span className="font-mono font-medium text-slate-600">
-                                      {row.nis}
-                                    </span>
-                                    {hasParentInfo(row) && (
-                                      <>
-                                        <span className="text-slate-300">•</span>
-                                        <span>{formatParent(row)}</span>
-                                      </>
-                                    )}
-                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-center">
+                                  <span
+                                    title={
+                                      row.gender === "P"
+                                        ? "Perempuan"
+                                        : "Laki-laki"
+                                    }
+                                    className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-extrabold ${
+                                      row.gender === "P"
+                                        ? "bg-pink-50 text-pink-700"
+                                        : "bg-sky-50 text-sky-700"
+                                    }`}
+                                  >
+                                    {row.gender === "P" ? "P" : "L"}
+                                  </span>
                                 </td>
                                 <td className="px-4 py-3">
                                   <span
@@ -533,17 +520,6 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                       </button>
                                     ))}
                                   </div>
-                                </td>
-                                <td className="px-4 py-3">
-                                  <input
-                                    type="text"
-                                    value={notes}
-                                    onChange={(e) =>
-                                      setNotes(row.student_id, e.target.value)
-                                    }
-                                    placeholder="Catatan latihan..."
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-600"
-                                  />
                                 </td>
                                 {isAdmin && (
                                   <td className="px-4 py-3">
@@ -594,19 +570,15 @@ export function StudentAttendancePage({ user }: { user: User }) {
                     <div className="divide-y divide-slate-100 md:hidden">
                       {filteredRows.map((row, idx) => {
                         const current = drafts[row.student_id]?.status ?? null;
-                        const notes = drafts[row.student_id]?.notes ?? "";
                         return (
                           <div key={row.student_id} className="space-y-3 p-4">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-bold text-slate-900">
-                                  <span className="mr-1.5 text-xs font-semibold text-slate-400 tabular-nums">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-slate-400 tabular-nums">
                                     {idx + 1}.
                                   </span>
-                                  {row.student_name}
-                                </p>
-                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
                                     {row.nis}
                                   </span>
                                   <span
@@ -621,11 +593,23 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                     {row.class_name}
                                   </span>
                                 </div>
-                                {hasParentInfo(row) && (
-                                  <p className="mt-1 text-[11px] text-slate-500">
-                                    {formatParent(row)}
-                                  </p>
-                                )}
+                                <p className="mt-1 flex items-center gap-1.5 font-bold text-slate-900">
+                                  <span>{row.student_name}</span>
+                                  <span
+                                    title={
+                                      row.gender === "P"
+                                        ? "Perempuan"
+                                        : "Laki-laki"
+                                    }
+                                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-extrabold ${
+                                      row.gender === "P"
+                                        ? "bg-pink-50 text-pink-700"
+                                        : "bg-sky-50 text-sky-700"
+                                    }`}
+                                  >
+                                    {row.gender === "P" ? "P" : "L"}
+                                  </span>
+                                </p>
                               </div>
                               <div className="shrink-0">
                                 <AttendanceBadge status={current} />
@@ -649,23 +633,13 @@ export function StudentAttendancePage({ user }: { user: User }) {
                               ))}
                             </div>
 
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="text"
-                                value={notes}
-                                onChange={(e) =>
-                                  setNotes(row.student_id, e.target.value)
-                                }
-                                placeholder="Catatan latihan..."
-                                className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-blue-600"
-                              />
-                              {isAdmin && row.attendance_id && (
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setEditItem({
-                                        attendance_id: row.attendance_id!,
+                            {isAdmin && row.attendance_id && (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditItem({
+                                      attendance_id: row.attendance_id!,
                                         student_name: row.student_name,
                                         nis: row.nis,
                                         status: row.status || "hadir",
@@ -683,11 +657,10 @@ export function StudentAttendancePage({ user }: { user: User }) {
                                     title="Hapus absensi atlet"
                                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 cursor-pointer"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         );
                       })}

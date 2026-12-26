@@ -332,20 +332,23 @@ export function RegistrationsAdminPage({
     setApproving(true);
     setToast(null);
     try {
-      const res = await apiFetch<{ nis: string }>(
-        `/api/registrations/${approveItem.id}/approve`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            class_id: Number(approveClassId),
-            level_name: approveLevel,
-          }),
-        }
-      );
+      const res = await apiFetch<{
+        nis: string;
+        username?: string;
+        account_created?: boolean;
+      }>(`/api/registrations/${approveItem.id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({
+          class_id: Number(approveClassId),
+          level_name: approveLevel,
+        }),
+      });
       setApproveItem(null);
       setToast({
         type: "ok",
-        text: `${approveItem.full_name} resmi diterima dan masuk ke Data Atlet dengan NIA ${res.nis}!`,
+        text: res.username
+          ? `${approveItem.full_name} resmi diterima! NIA: ${res.nis} • Login Portal: ${res.username} (Password default: 123456)`
+          : `${approveItem.full_name} resmi diterima dan masuk ke Data Atlet dengan NIA ${res.nis}!`,
       });
       await loadAll();
     } catch (err) {
@@ -673,6 +676,11 @@ export function RegistrationsAdminPage({
                         {item.converted_nis && (
                           <p className="mt-0.5 font-mono text-[10px] font-bold text-emerald-700">
                             {item.converted_nis}
+                          </p>
+                        )}
+                        {item.login_username && (
+                          <p className="font-mono text-[10px] text-slate-500">
+                            Login: {item.login_username}
                           </p>
                         )}
                       </td>
@@ -1603,6 +1611,20 @@ export function RegistrationsAdminPage({
               </strong>{" "}
               (dari nomor pendaftaran {approveItem.reg_no}).
             </p>
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
+              <p className="font-bold">Akun Login Portal Atlet (Otomatis):</p>
+              <p className="mt-0.5">
+                Username:{" "}
+                <strong className="font-mono">
+                  {approveItem.reg_no
+                    .replace(/^REG-?/i, "")
+                    .replace(/-/g, "")
+                    .toLowerCase()}
+                </strong>{" "}
+                • Password default:{" "}
+                <strong className="font-mono">123456</strong>
+              </p>
+            </div>
             <form onSubmit={handleApprove} className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-600">

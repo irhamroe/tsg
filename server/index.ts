@@ -20,14 +20,26 @@ import parentRouter from "./routes/parent.js";
 import usersRouter from "./routes/users.js";
 import honorRouter from "./routes/honor.js";
 
-export function createApp() {
+function errorHandler(
+  err: Error,
+  _req: express.Request,
+  res: express.Response,
+  _next: express.NextFunction
+) {
+  console.error("[Server Error]", err);
+  res.status(500).json({ error: "Terjadi kesalahan pada server." });
+}
+
+export function createApp(options?: {
+  skipStatic?: boolean;
+  skipErrorHandler?: boolean;
+}) {
   getDb();
 
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use((_req, res, next) => {
-    res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader(
@@ -58,45 +70,67 @@ export function createApp() {
   app.use("/api/honor", honorRouter);
   app.use("/api/dashboard", dashboardRouter);
 
-  const currentDir = path.dirname(fileURLToPath(import.meta.url));
-  const distDir = path.resolve(currentDir, "..", "dist");
-  if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
-    app.get(/^(?!\/api).*/, (_req, res) => {
-      res.sendFile(path.join(distDir, "index.html"));
-    });
+  if (!options?.skipStatic) {
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    const distDir = path.resolve(currentDir, "..", "dist");
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+      app.get(/^(?!\/api).*/, (_req, res) => {
+        res.sendFile(path.join(distDir, "index.html"));
+      });
+    }
   }
 
-  app.use(
-    (
-      err: Error,
-      _req: express.Request,
-      res: express.Response,
-      _next: express.NextFunction
-    ) => {
-      console.error("[Server Error]", err);
-      res.status(500).json({ error: "Terjadi kesalahan pada server." });
-    }
-  );
+  if (!options?.skipErrorHandler) {
+    app.use(errorHandler);
+  }
 
   return app;
 }
 
 const isTestRun = process.env.TSG_NO_AUTOSTART === "1";
 const isPm2 = process.env.pm_id !== undefined;
+const currentFile = fileURLToPath(import.meta.url);
 const isDirectRun =
   !isTestRun &&
   (isPm2 ||
     (Boolean(process.argv[1]) &&
-      path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)));
+      path.resolve(process.argv[1]) === currentFile));
 
 if (isDirectRun) {
-  const port = Number(process.env.PORT) || 3001;
+  const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || "0.0.0.0";
-  const app = createApp();
-  app.listen(port, host, () => {
-    console.log(
-      `Server Club Renang Tirta Sani Gemilang berjalan di http://${host}:${port}`
-    );
+  const isDev =
+    process.env.NODE_ENV !== "production" &&
+    !currentFile.includes(`${path.sep}dist-server${path.sep}`);
+
+  const start = async () => {
+    if (isDev) {
+      const app = createApp({ skipStatic: true, skipErrorHandler: true });
+      const { createServer: createViteServer } = await import("vite");
+      const vite = await createViteServer({
+        server: { middlewareMode: true, hmr: false },
+        appType: "spa",
+      });
+      app.use(vite.middlewares);
+      app.use(errorHandler);
+      app.listen(port, host, () => {
+        console.log(
+          `Server Club Renang Tirta Sani Gemilang (dev) berjalan di http://${host}:${port}`
+        );
+      });
+    } else {
+      const app = createApp();
+      app.listen(port, host, () => {
+        console.log(
+          `Server Club Renang Tirta Sani Gemilang berjalan di http://${host}:${port}`
+        );
+      });
+    }
+  };
+
+  start().catch((err) => {
+    console.error("[Startup Error]", err);
+    process.exit(1);
   });
 }

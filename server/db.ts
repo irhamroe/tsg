@@ -36,6 +36,104 @@ export function closeDb(): void {
   }
 }
 
+export function normalizeLoginUsernameFromNis(nis: string): string {
+  return nis
+    .replace(/^REG-?/i, "")
+    .replace(/-/g, "")
+    .replace(/\s+/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+export function ensureUniqueUsername(db: DatabaseSync, base: string): string {
+  const cleanBase = base.trim().toLowerCase() || "atlet";
+  const findUser = db.prepare("SELECT id FROM users WHERE username = ?");
+  if (!findUser.get(cleanBase)) return cleanBase;
+  let suffix = 2;
+  while (findUser.get(`${cleanBase}${suffix}`)) {
+    suffix += 1;
+  }
+  return `${cleanBase}${suffix}`;
+}
+
+export function createStudentLoginIfMissing(
+  db: DatabaseSync,
+  studentId: number,
+  nis: string,
+  name: string,
+  defaultPassword = "123456"
+): { username: string; created: boolean } {
+  const existing = db
+    .prepare(
+      "SELECT username FROM users WHERE student_id = ? AND role = 'parent' LIMIT 1"
+    )
+    .get(studentId) as { username: string } | undefined;
+  if (existing) {
+    return { username: existing.username, created: false };
+  }
+
+  const baseUsername = normalizeLoginUsernameFromNis(nis) || `atlet${studentId}`;
+  const username = ensureUniqueUsername(db, baseUsername);
+
+  db.prepare(
+    `INSERT INTO users (username, password_hash, role, name, coach_id, student_id, active)
+     VALUES (?, ?, 'parent', ?, NULL, ?, 1)`
+  ).run(username, hashPassword(defaultPassword), name.trim() || username, studentId);
+
+  return { username, created: true };
+}
+
+export function backfillDecemberStudentLogins(db: DatabaseSync): number {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT s.id AS student_id, s.nis, s.name, r.reg_no
+       FROM students s
+       LEFT JOIN registrations r ON r.converted_student_id = s.id
+       WHERE NOT EXISTS (
+         SELECT 1 FROM users u WHERE u.student_id = s.id AND u.role = 'parent'
+       )
+       AND (
+         (
+           r.id IS NOT NULL
+           AND r.status = 'diterima'
+           AND (
+             strftime('%Y-%m', r.created_at) = '2026-12'
+             OR strftime('%Y-%m', s.join_date) = '2026-12'
+             OR UPPER(r.reg_no) LIKE 'REG-2612%'
+             OR strftime('%Y-%m', r.created_at) = strftime('%Y', 'now', 'localtime') || '-12'
+           )
+         )
+         OR (
+           s.active = 1
+           AND (
+             strftime('%Y-%m', s.join_date) = '2026-12'
+             OR strftime('%Y-%m', s.join_date) = strftime('%Y', 'now', 'localtime') || '-12'
+           )
+         )
+       )`
+    )
+    .all() as Array<{
+    student_id: number;
+    nis: string;
+    name: string;
+    reg_no: string | null;
+  }>;
+
+  let createdCount = 0;
+  for (const row of rows) {
+    const sourceCode = (row.nis || row.reg_no || "").trim();
+    const res = createStudentLoginIfMissing(
+      db,
+      row.student_id,
+      sourceCode,
+      row.name,
+      "123456"
+    );
+    if (res.created) createdCount += 1;
+  }
+  return createdCount;
+}
+
 function hasColumn(db: DatabaseSync, table: string, col: string): boolean {
   const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
     name: string;
@@ -933,4 +1031,23 @@ function seedExtendedModules(db: DatabaseSync): void {
     }
   }
 
+  // 4d. Auto-create login accounts (username = NIA without '-', default password = '123456')
+  // for students registered/joined in December 2026 (one-time migration)
+  const decAutoLoginMigrated = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'auto_login_dec_2026_v1'")
+    .get() as { value: string } | undefined;
+
+  if (!decAutoLoginMigrated) {
+    db.exec("BEGIN");
+    try {
+      backfillDecemberStudentLogins(db);
+      db.prepare(
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('auto_login_dec_2026_v1', '1')"
+      ).run();
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
 }

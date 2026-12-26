@@ -4,7 +4,7 @@
   "description": "Website Company Profile Dinamis & Sistem Manajemen Club Renang Tirta Sani Gemilang",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
+    "dev": "tsx server/index.ts",
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/index.js",
     "test": "node --test tests/api.test.mjs"

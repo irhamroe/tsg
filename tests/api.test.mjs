@@ -10,7 +10,9 @@ process.env.TSG_DISABLE_CUTOFF = "1";
 process.env.TSG_NO_AUTOSTART = "1";
 
 const { createApp } = await import("../dist-server/index.js");
-const { closeDb } = await import("../dist-server/db.js");
+const { backfillDecemberStudentLogins, closeDb, getDb } = await import(
+  "../dist-server/db.js"
+);
 
 let server;
 let baseUrl = "";
@@ -630,6 +632,73 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
       submit.data.registration.reg_no.replace(/^REG-?/i, "")
     );
     assert.match(approve.data.nis, /^\d{6}-\d{4}$/);
+    const expectedUsername = approve.data.nis.replace(/-/g, "").toLowerCase();
+    assert.equal(approve.data.username, expectedUsername);
+    assert.equal(approve.data.account_created, true);
+    assert.equal(approve.data.default_password, "123456");
+
+    // Admin list now exposes login_username
+    const listAfter = await request("GET", "/api/registrations", null, adminToken);
+    const approvedRow = listAfter.data.registrations.find((r) => r.id === regId);
+    assert.equal(approvedRow.login_username, expectedUsername);
+
+    // Newly approved student can immediately log in via /portal-tsg with default password 123456
+    const studentLogin = await request("POST", "/api/auth/login", {
+      username: expectedUsername,
+      password: "123456",
+      portal: "member",
+    });
+    assert.equal(studentLogin.status, 200);
+    assert.equal(studentLogin.data.user.role, "parent");
+    assert.equal(studentLogin.data.user.student_id, approve.data.student_id);
+
+    // Student can change own password from default 123456
+    const changePw = await request(
+      "POST",
+      "/api/auth/change-password",
+      { current_password: "123456", new_password: "passwordBaru99" },
+      studentLogin.data.token
+    );
+    assert.equal(changePw.status, 200);
+
+    const relogin = await request("POST", "/api/auth/login", {
+      username: expectedUsername,
+      password: "passwordBaru99",
+      portal: "member",
+    });
+    assert.equal(relogin.status, 200);
+
+    // Backfill migration creates logins for December 2026 students without an account yet
+    const db = getDb();
+    const classRow = db
+      .prepare("SELECT id FROM classes ORDER BY id ASC LIMIT 1")
+      .get();
+    const decStuId = Number(
+      db
+        .prepare(
+          `INSERT INTO students (nis, name, gender, class_id, join_date, active)
+           VALUES ('261201-0099', 'Atlet Desember Lama', 'L', ?, '2026-12-01', 1)`
+        )
+        .run(classRow.id).lastInsertRowid
+    );
+    db.prepare(
+      `INSERT INTO registrations (reg_no, full_name, gender, parent_name, parent_phone, status, converted_student_id, created_at)
+       VALUES ('REG-261201-0099', 'Atlet Desember Lama', 'L', 'Ortu Des', '081200009999', 'diterima', ?, '2026-12-01 10:00:00')`
+    ).run(decStuId);
+
+    const backfilled = backfillDecemberStudentLogins(db);
+    assert.equal(backfilled, 1);
+
+    const decLogin = await request("POST", "/api/auth/login", {
+      username: "2612010099",
+      password: "123456",
+      portal: "member",
+    });
+    assert.equal(decLogin.status, 200);
+    assert.equal(decLogin.data.user.student_id, decStuId);
+
+    // Running backfill again is idempotent (creates 0 duplicates)
+    assert.equal(backfillDecemberStudentLogins(db), 0);
 
     // Admin closes registration & updates announcement -> public site reflects it & submit returns 403
     const closeSet = await request(

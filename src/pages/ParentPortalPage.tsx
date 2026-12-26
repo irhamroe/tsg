@@ -7,7 +7,10 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Eye,
+  EyeOff,
   GraduationCap,
+  KeyRound,
   LayoutDashboard,
   Printer,
   Save,
@@ -141,6 +144,17 @@ export function ParentPortalPage() {
     type: "ok" | "err";
     text: string;
   } | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     apiFetch<ParentOverview>("/api/parent/overview")
@@ -228,6 +242,57 @@ export function ParentPortalPage() {
       showAlert("error", msg);
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setPasswordFeedback(null);
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordFeedback({
+        type: "err",
+        text: "Semua kolom password wajib diisi.",
+      });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordFeedback({
+        type: "err",
+        text: "Password baru minimal 6 karakter.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordFeedback({
+        type: "err",
+        text: "Konfirmasi password baru tidak cocok.",
+      });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await apiFetch("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordFeedback({
+        type: "ok",
+        text: "Password akun berhasil diubah.",
+      });
+      showAlert("success", "Password akun berhasil diubah.");
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : "Gagal mengubah password.";
+      setPasswordFeedback({ type: "err", text: msg });
+      showAlert("error", msg);
+    } finally {
+      setSavingPassword(false);
     }
   }
 
@@ -1259,6 +1324,152 @@ export function ParentPortalPage() {
               </button>
             </div>
           </form>
+
+          {/* Ubah Password Akun */}
+          <div className="mt-8 border-t border-slate-200 pt-6">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Ubah Password Akun
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Demi keamanan, segera ganti password default setelah pertama kali login.
+                </p>
+              </div>
+            </div>
+
+            {passwordFeedback && (
+              <InlineAlert
+                variant={passwordFeedback.type === "ok" ? "success" : "error"}
+                message={passwordFeedback.text}
+                className="mt-4"
+              />
+            )}
+
+            <form
+              onSubmit={handleChangePassword}
+              className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3"
+            >
+              <div>
+                <label
+                  htmlFor="parent-current-password"
+                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                >
+                  Password Saat Ini
+                </label>
+                <div className="relative">
+                  <input
+                    id="parent-current-password"
+                    type={showCurrentPassword ? "text" : "password"}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    placeholder="Masukkan password lama"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPassword((v) => !v)}
+                    aria-label={
+                      showCurrentPassword
+                        ? "Sembunyikan password saat ini"
+                        : "Lihat password saat ini"
+                    }
+                    className="absolute inset-y-0 right-2.5 flex cursor-pointer items-center text-slate-400 hover:text-slate-700"
+                  >
+                    {showCurrentPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="parent-new-password"
+                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                >
+                  Password Baru
+                </label>
+                <div className="relative">
+                  <input
+                    id="parent-new-password"
+                    type={showNewPassword ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    placeholder="Minimal 6 karakter"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((v) => !v)}
+                    aria-label={
+                      showNewPassword
+                        ? "Sembunyikan password baru"
+                        : "Lihat password baru"
+                    }
+                    className="absolute inset-y-0 right-2.5 flex cursor-pointer items-center text-slate-400 hover:text-slate-700"
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="parent-confirm-password"
+                  className="mb-1.5 block text-xs font-bold text-slate-700"
+                >
+                  Konfirmasi Password Baru
+                </label>
+                <div className="relative">
+                  <input
+                    id="parent-confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-3.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    placeholder="Ulangi password baru"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={
+                      showConfirmPassword
+                        ? "Sembunyikan konfirmasi password"
+                        : "Lihat konfirmasi password"
+                    }
+                    className="absolute inset-y-0 right-2.5 flex cursor-pointer items-center text-slate-400 hover:text-slate-700"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end sm:col-span-3">
+                <button
+                  type="submit"
+                  disabled={savingPassword}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl bg-amber-600 px-5 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  {savingPassword ? "Memperbarui..." : "Simpan Password Baru"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

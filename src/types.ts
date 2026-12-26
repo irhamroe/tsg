@@ -300,6 +300,7 @@ export interface RegistrationItem {
   admin_notes: string;
   converted_student_id: number | null;
   converted_nis?: string | null;
+  login_username?: string | null;
   created_at: string;
 }
 

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, requireRole } from "../auth.js";
-import { getDb } from "../db.js";
+import { createStudentLoginIfMissing, getDb } from "../db.js";
 
 const router = Router();
 
@@ -270,7 +270,10 @@ router.get("/registrations", requireAuth, requireRole("admin"), (req, res) => {
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const rows = db
     .prepare(
-      `SELECT r.*, c.name as desired_class_name, s.nis as converted_nis
+      `SELECT r.*, c.name as desired_class_name, s.nis as converted_nis,
+              (SELECT u.username FROM users u
+               WHERE u.student_id = r.converted_student_id AND u.role = 'parent'
+               LIMIT 1) as login_username
        FROM registrations r
        LEFT JOIN classes c ON c.id = r.desired_class_id
        LEFT JOIN students s ON s.id = r.converted_student_id
@@ -781,15 +784,36 @@ router.post(
           noteParts.join(" | ")
         );
       const studentId = Number(stuInfo.lastInsertRowid);
+      const login = createStudentLoginIfMissing(
+        db,
+        studentId,
+        nis,
+        reg.full_name,
+        "123456"
+      );
 
       db.prepare(
         `UPDATE registrations
          SET status = 'diterima', converted_student_id = ?, admin_notes = ?
          WHERE id = ?`
-      ).run(studentId, (admin_notes || `Diterima dengan NIA ${nis}`).trim(), id);
+      ).run(
+        studentId,
+        (
+          admin_notes ||
+          `Diterima dengan NIA ${nis} (Login: ${login.username})`
+        ).trim(),
+        id
+      );
 
       db.exec("COMMIT");
-      res.json({ ok: true, student_id: studentId, nis });
+      res.json({
+        ok: true,
+        student_id: studentId,
+        nis,
+        username: login.username,
+        account_created: login.created,
+        default_password: login.created ? "123456" : undefined,
+      });
     } catch (err) {
       db.exec("ROLLBACK");
       throw err;

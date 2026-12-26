@@ -125,11 +125,12 @@ router.post("/login", (req, res) => {
   };
 
   const token = signToken(user);
-  const isProd = process.env.NODE_ENV === "production";
+  const isHttps =
+    req.secure || req.headers["x-forwarded-proto"] === "https";
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
+    secure: isHttps,
+    sameSite: isHttps ? "none" : "lax",
     path: "/",
     maxAge: 1000 * 60 * 60 * 24 * 7,
   });
@@ -137,11 +138,13 @@ router.post("/login", (req, res) => {
   res.json({ user, token });
 });
 
-router.post("/logout", (_req, res) => {
+router.post("/logout", (req, res) => {
+  const isHttps =
+    req.secure || req.headers["x-forwarded-proto"] === "https";
   res.clearCookie(SESSION_COOKIE_NAME, {
     path: "/",
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    secure: isHttps,
+    sameSite: isHttps ? "none" : "lax",
   });
   res.json({ ok: true });
 });

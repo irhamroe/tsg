@@ -190,6 +190,59 @@ router.get("/students/recap", requireRole("admin", "coach"), (req, res) => {
   res.json({ month, recap: rows });
 });
 
+router.put("/students/:id", requireRole("admin"), (req, res) => {
+  const id = Number(req.params.id);
+  const { status, notes } = req.body as {
+    status?: string;
+    notes?: string;
+  };
+  if (!status || !VALID_STATUSES.has(status)) {
+    res.status(400).json({
+      error:
+        "Status absensi siswa harus salah satu dari: hadir, izin, sakit, alpha.",
+    });
+    return;
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id FROM student_attendance WHERE id = ?")
+    .get(id) as { id: number } | undefined;
+  if (!existing) {
+    res.status(404).json({ error: "Data absensi atlet tidak ditemukan." });
+    return;
+  }
+
+  db.prepare(
+    `UPDATE student_attendance
+     SET status = ?, notes = ?, recorded_by = ?, updated_at = datetime('now', 'localtime')
+     WHERE id = ?`
+  ).run(status, (notes || "").trim(), req.user!.id, id);
+
+  const updated = db
+    .prepare(
+      `SELECT sa.id as attendance_id, sa.student_id, sa.class_id, sa.date,
+              sa.status, sa.notes, sa.updated_at, u.name as recorded_by_name
+       FROM student_attendance sa
+       LEFT JOIN users u ON u.id = sa.recorded_by
+       WHERE sa.id = ?`
+    )
+    .get(id);
+
+  res.json({ ok: true, record: updated });
+});
+
+router.delete("/students/:id", requireRole("admin"), (req, res) => {
+  const id = Number(req.params.id);
+  const db = getDb();
+  const info = db.prepare("DELETE FROM student_attendance WHERE id = ?").run(id);
+  if (info.changes === 0) {
+    res.status(404).json({ error: "Data absensi atlet tidak ditemukan." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 // ---------- ABSENSI PELATIH ----------
 router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
   const date = (req.query.date as string) || todayDate();
@@ -252,12 +305,15 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
        LEFT JOIN classes tcl ON tcl.id = ca.class_id
        LEFT JOIN users u ON u.id = ca.recorded_by
        WHERE ${conditions.join(" AND ")}
-       ORDER BY c.name ASC`
+       ORDER BY c.name ASC, ca.check_in_time ASC, ca.id ASC`
     )
     .all(...params) as Array<{ coach_id: number; status: string | null }>;
 
+  const coachIds = new Set<number>();
+  const coachesWithAttendance = new Set<number>();
   const summary = {
-    total: rows.length,
+    total: 0,
+    total_sessions: 0,
     hadir: 0,
     izin: 0,
     sakit: 0,
@@ -265,12 +321,27 @@ router.get("/coaches", requireRole("admin", "coach"), (req, res) => {
     belum_absen: 0,
   };
   for (const r of rows) {
-    if (r.status === "hadir") summary.hadir++;
-    else if (r.status === "izin") summary.izin++;
-    else if (r.status === "sakit") summary.sakit++;
-    else if (r.status === "alpha") summary.alpha++;
-    else summary.belum_absen++;
+    coachIds.add(r.coach_id);
+    if (r.status === "hadir") {
+      summary.hadir++;
+      summary.total_sessions++;
+      coachesWithAttendance.add(r.coach_id);
+    } else if (r.status === "izin") {
+      summary.izin++;
+      summary.total_sessions++;
+      coachesWithAttendance.add(r.coach_id);
+    } else if (r.status === "sakit") {
+      summary.sakit++;
+      summary.total_sessions++;
+      coachesWithAttendance.add(r.coach_id);
+    } else if (r.status === "alpha") {
+      summary.alpha++;
+      summary.total_sessions++;
+      coachesWithAttendance.add(r.coach_id);
+    }
   }
+  summary.total = coachIds.size;
+  summary.belum_absen = coachIds.size - coachesWithAttendance.size;
 
   const wib = getWibNow();
   res.json({
@@ -287,6 +358,7 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
   const { date, records } = req.body as {
     date?: string;
     records?: Array<{
+      attendance_id?: number | null;
       coach_id: number;
       class_id?: number | null;
       location?: string;
@@ -376,24 +448,41 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
   const findCoach = db.prepare(
     "SELECT id, assigned_class_id FROM coaches WHERE id = ?"
   );
-  const upsert = db.prepare(
+  const findSessionById = db.prepare(
+    "SELECT * FROM coach_attendance WHERE id = ? AND coach_id = ?"
+  );
+  const findLatestOpenSession = db.prepare(
+    `SELECT * FROM coach_attendance
+     WHERE coach_id = ? AND date = ? AND status = 'hadir' AND (check_out_time IS NULL OR check_out_time = '')
+     ORDER BY id DESC LIMIT 1`
+  );
+  const findLatestSessionOnDate = db.prepare(
+    `SELECT * FROM coach_attendance
+     WHERE coach_id = ? AND date = ?
+     ORDER BY id DESC LIMIT 1`
+  );
+  const insertSession = db.prepare(
     `INSERT INTO coach_attendance
      (coach_id, class_id, location, date, status, check_in_time, check_out_time, session_topic, photo_data, check_out_photo_data, notes, recorded_by, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-     ON CONFLICT(coach_id, date) DO UPDATE SET
-       class_id = excluded.class_id,
-       location = excluded.location,
-       status = excluded.status,
-       check_in_time = CASE WHEN excluded.check_in_time != '' THEN excluded.check_in_time ELSE coach_attendance.check_in_time END,
-       check_out_time = CASE WHEN excluded.check_out_time != '' THEN excluded.check_out_time ELSE coach_attendance.check_out_time END,
-       session_topic = excluded.session_topic,
-       photo_data = CASE WHEN excluded.photo_data != '' THEN excluded.photo_data ELSE coach_attendance.photo_data END,
-       check_out_photo_data = CASE WHEN excluded.check_out_photo_data != '' THEN excluded.check_out_photo_data ELSE coach_attendance.check_out_photo_data END,
-       notes = excluded.notes,
-       recorded_by = excluded.recorded_by,
-       updated_at = datetime('now', 'localtime')`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`
+  );
+  const updateSession = db.prepare(
+    `UPDATE coach_attendance SET
+       class_id = ?,
+       location = ?,
+       status = ?,
+       check_in_time = CASE WHEN ? != '' THEN ? ELSE check_in_time END,
+       check_out_time = CASE WHEN ? != '' THEN ? ELSE check_out_time END,
+       session_topic = CASE WHEN ? != '' THEN ? ELSE session_topic END,
+       photo_data = CASE WHEN ? != '' THEN ? ELSE photo_data END,
+       check_out_photo_data = CASE WHEN ? != '' THEN ? ELSE check_out_photo_data END,
+       notes = ?,
+       recorded_by = ?,
+       updated_at = datetime('now', 'localtime')
+     WHERE id = ?`
   );
 
+  const savedIds: number[] = [];
   db.exec("BEGIN");
   try {
     for (const item of records) {
@@ -414,28 +503,190 @@ router.post("/coaches", requireRole("coach"), (req, res) => {
       const checkOutPhoto = isPulang
         ? (item.check_out_photo_data || item.photo_data || "").trim()
         : (item.check_out_photo_data || "").trim();
+      const classIdVal = item.class_id ? Number(item.class_id) : coach.assigned_class_id;
+      const locationVal = (item.location || "Kolam Renang Pusdikarhanud").trim();
+      const topicVal = (item.session_topic || "").trim();
+      const notesVal = (item.notes || "").trim();
 
-      upsert.run(
-        coach.id,
-        item.class_id ? Number(item.class_id) : coach.assigned_class_id,
-        (item.location || "Kolam Renang Pusdikarhanud").trim(),
-        targetDate,
-        item.status,
-        checkInTime,
-        checkOutTime,
-        (item.session_topic || "").trim(),
-        checkInPhoto,
-        checkOutPhoto,
-        (item.notes || "").trim(),
-        req.user!.id
-      );
+      let targetSession: { id: number; class_id: number | null; location: string; notes: string } | undefined;
+
+      if (item.attendance_id) {
+        targetSession = findSessionById.get(
+          Number(item.attendance_id),
+          coach.id
+        ) as
+          | { id: number; class_id: number | null; location: string; notes: string }
+          | undefined;
+      } else if (isPulang) {
+        targetSession =
+          (findLatestOpenSession.get(coach.id, targetDate) as
+            | { id: number; class_id: number | null; location: string; notes: string }
+            | undefined) ||
+          (findLatestSessionOnDate.get(coach.id, targetDate) as
+            | { id: number; class_id: number | null; location: string; notes: string }
+            | undefined);
+      }
+
+      if (targetSession) {
+        updateSession.run(
+          isPulang && !item.class_id ? targetSession.class_id : classIdVal,
+          isPulang && !item.location?.trim() ? targetSession.location : locationVal,
+          item.status,
+          checkInTime,
+          checkInTime,
+          checkOutTime,
+          checkOutTime,
+          topicVal,
+          topicVal,
+          checkInPhoto,
+          checkInPhoto,
+          checkOutPhoto,
+          checkOutPhoto,
+          isPulang && !item.notes ? targetSession.notes : notesVal,
+          req.user!.id,
+          targetSession.id
+        );
+        savedIds.push(targetSession.id);
+      } else {
+        const info = insertSession.run(
+          coach.id,
+          classIdVal,
+          locationVal,
+          targetDate,
+          item.status,
+          checkInTime,
+          checkOutTime,
+          topicVal,
+          checkInPhoto,
+          checkOutPhoto,
+          notesVal,
+          req.user!.id
+        );
+        savedIds.push(Number(info.lastInsertRowid));
+      }
     }
     db.exec("COMMIT");
-    res.json({ ok: true, count: records.length, date: targetDate });
+    res.json({
+      ok: true,
+      count: records.length,
+      date: targetDate,
+      ids: savedIds,
+    });
   } catch (err) {
     db.exec("ROLLBACK");
     throw err;
   }
+});
+
+router.put("/coaches/:id", requireRole("admin"), (req, res) => {
+  const id = Number(req.params.id);
+  const {
+    status,
+    class_id,
+    location,
+    check_in_time,
+    check_out_time,
+    session_topic,
+    notes,
+  } = req.body as {
+    status?: string;
+    class_id?: number | null;
+    location?: string;
+    check_in_time?: string;
+    check_out_time?: string;
+    session_topic?: string;
+    notes?: string;
+  };
+
+  if (!status || !VALID_STATUSES.has(status)) {
+    res.status(400).json({
+      error:
+        "Status absensi pelatih harus salah satu dari: hadir, izin, sakit, alpha.",
+    });
+    return;
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT * FROM coach_attendance WHERE id = ?")
+    .get(id) as
+    | {
+        id: number;
+        class_id: number | null;
+        location: string;
+        check_in_time: string;
+        check_out_time: string;
+        session_topic: string;
+        notes: string;
+      }
+    | undefined;
+  if (!existing) {
+    res.status(404).json({ error: "Data absensi pelatih tidak ditemukan." });
+    return;
+  }
+
+  const nextClassId =
+    class_id === undefined
+      ? existing.class_id
+      : class_id
+      ? Number(class_id)
+      : null;
+  const nextLocation =
+    location !== undefined ? location.trim() : existing.location;
+  const nextCheckIn =
+    check_in_time !== undefined ? check_in_time.trim() : existing.check_in_time;
+  const nextCheckOut =
+    check_out_time !== undefined
+      ? check_out_time.trim()
+      : existing.check_out_time;
+  const nextTopic =
+    session_topic !== undefined ? session_topic.trim() : existing.session_topic;
+  const nextNotes = notes !== undefined ? notes.trim() : existing.notes;
+
+  db.prepare(
+    `UPDATE coach_attendance
+     SET status = ?, class_id = ?, location = ?, check_in_time = ?,
+         check_out_time = ?, session_topic = ?, notes = ?,
+         recorded_by = ?, updated_at = datetime('now', 'localtime')
+     WHERE id = ?`
+  ).run(
+    status,
+    nextClassId,
+    nextLocation,
+    nextCheckIn,
+    nextCheckOut,
+    nextTopic,
+    nextNotes,
+    req.user!.id,
+    id
+  );
+
+  const updated = db
+    .prepare(
+      `SELECT ca.id as attendance_id, ca.coach_id, ca.class_id as taught_class_id,
+              tcl.name as taught_class_name, ca.location, ca.date, ca.status,
+              ca.check_in_time, ca.check_out_time, ca.session_topic,
+              ca.photo_data, ca.check_out_photo_data, ca.notes, ca.updated_at,
+              u.name as recorded_by_name
+       FROM coach_attendance ca
+       LEFT JOIN classes tcl ON tcl.id = ca.class_id
+       LEFT JOIN users u ON u.id = ca.recorded_by
+       WHERE ca.id = ?`
+    )
+    .get(id);
+
+  res.json({ ok: true, record: updated });
+});
+
+router.delete("/coaches/:id", requireRole("admin"), (req, res) => {
+  const id = Number(req.params.id);
+  const db = getDb();
+  const info = db.prepare("DELETE FROM coach_attendance WHERE id = ?").run(id);
+  if (info.changes === 0) {
+    res.status(404).json({ error: "Data absensi pelatih tidak ditemukan." });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 router.get("/coaches/recap", requireRole("admin", "coach"), (req, res) => {

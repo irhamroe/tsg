@@ -315,8 +315,7 @@ function initSchema(db: DatabaseSync): void {
       check_out_photo_data TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-      UNIQUE(coach_id, date)
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
     CREATE TABLE IF NOT EXISTS spp_payments (
@@ -500,6 +499,62 @@ function migrateLegacyTables(db: DatabaseSync): void {
         SELECT id, username, password_hash, role, name, coach_id, active, created_at FROM users;
         DROP TABLE users;
         ALTER TABLE users_new RENAME TO users;
+      `);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    } finally {
+      db.exec("PRAGMA foreign_keys = ON;");
+    }
+  }
+
+  // Rebuild coach_attendance table to drop legacy UNIQUE(coach_id, date) constraint
+  // so coaches can record multiple sessions in a single day across different locations.
+  const coachAttSqlRow = db
+    .prepare(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='coach_attendance'"
+    )
+    .get() as { sql?: string } | undefined;
+
+  if (
+    coachAttSqlRow?.sql &&
+    /UNIQUE\s*\(\s*coach_id\s*,\s*date\s*\)/i.test(coachAttSqlRow.sql)
+  ) {
+    db.exec("PRAGMA foreign_keys = OFF;");
+    db.exec("BEGIN");
+    try {
+      db.exec(`
+        CREATE TABLE coach_attendance_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          coach_id INTEGER NOT NULL REFERENCES coaches(id) ON DELETE CASCADE,
+          class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+          location TEXT NOT NULL DEFAULT 'Kolam Renang Tirta Sani',
+          date TEXT NOT NULL,
+          status TEXT NOT NULL CHECK(status IN ('hadir', 'izin', 'sakit', 'alpha')),
+          check_in_time TEXT NOT NULL DEFAULT '',
+          check_out_time TEXT NOT NULL DEFAULT '',
+          session_topic TEXT NOT NULL DEFAULT '',
+          photo_data TEXT NOT NULL DEFAULT '',
+          check_out_photo_data TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+        INSERT INTO coach_attendance_new (
+          id, coach_id, class_id, location, date, status,
+          check_in_time, check_out_time, session_topic,
+          photo_data, check_out_photo_data, notes, recorded_by, updated_at
+        )
+        SELECT
+          id, coach_id, class_id, location, date, status,
+          check_in_time, check_out_time, session_topic,
+          photo_data, check_out_photo_data, notes, recorded_by, updated_at
+        FROM coach_attendance;
+        DROP TABLE coach_attendance;
+        ALTER TABLE coach_attendance_new RENAME TO coach_attendance;
+        CREATE INDEX IF NOT EXISTS idx_coach_attendance_coach_date
+          ON coach_attendance(coach_id, date);
       `);
       db.exec("COMMIT");
     } catch (err) {

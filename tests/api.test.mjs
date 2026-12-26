@@ -384,9 +384,205 @@ describe("Tirta Sani Gemilang v2 Full Platform API", () => {
     );
     assert.equal(adminSubmitDeny.status, 403);
 
-    // Coach creates report & competition
+    // Coach can record a second session on the same day at a different location
+    const secondSession = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [
+          {
+            coach_id: ownCoachId,
+            status: "hadir",
+            location: "Kolam Renang Tlogomas",
+            check_in_time: "15:00",
+            photo_data: "data:image/png;base64,iVBORw0KGgo=",
+            session_topic: "Endurance Sore",
+          },
+        ],
+      },
+      coachToken
+    );
+    assert.equal(secondSession.status, 200);
+    assert.equal(secondSession.data.ids.length, 1);
+    const secondSessionId = secondSession.data.ids[0];
+
+    const multiDaily = await request(
+      "GET",
+      "/api/attendance/coaches?date=2026-12-12",
+      null,
+      coachToken
+    );
+    assert.equal(multiDaily.status, 200);
+    assert.equal(multiDaily.data.records.length, 2);
+    assert.equal(multiDaily.data.summary.total, 1);
+    assert.equal(multiDaily.data.summary.total_sessions, 2);
+    assert.equal(multiDaily.data.summary.hadir, 2);
+
+    // Check out the second session using its attendance_id without overwriting session 1
+    const pulangSecond = await request(
+      "POST",
+      "/api/attendance/coaches",
+      {
+        date: "2026-12-12",
+        records: [
+          {
+            attendance_id: secondSessionId,
+            coach_id: ownCoachId,
+            status: "hadir",
+            attendance_type: "pulang",
+            check_out_time: "18:00",
+            check_out_photo_data: "data:image/png;base64,iVBORw0KGgo=",
+          },
+        ],
+      },
+      coachToken
+    );
+    assert.equal(pulangSecond.status, 200);
+
+    const afterSecondPulang = await request(
+      "GET",
+      "/api/attendance/coaches?date=2026-12-12",
+      null,
+      coachToken
+    );
+    const sess1 = afterSecondPulang.data.records.find(
+      (r) => r.attendance_id !== secondSessionId
+    );
+    const sess2 = afterSecondPulang.data.records.find(
+      (r) => r.attendance_id === secondSessionId
+    );
+    assert.equal(sess1.location, "Kolam 50m");
+    assert.equal(sess1.check_out_time, "17:30");
+    assert.equal(sess2.location, "Kolam Renang Tlogomas");
+    assert.equal(sess2.check_out_time, "18:00");
+
+    // Monthly recap counts both sessions
+    const multiRecap = await request(
+      "GET",
+      "/api/attendance/coaches/recap?month=2026-12",
+      null,
+      coachToken
+    );
+    assert.equal(multiRecap.data.recap[0].hadir, 2);
+
+    // Non-admin (coach) cannot edit or delete coach attendance records
+    const coachEditDeny = await request(
+      "PUT",
+      `/api/attendance/coaches/${secondSessionId}`,
+      { status: "izin" },
+      coachToken
+    );
+    assert.equal(coachEditDeny.status, 403);
+    const coachDelDeny = await request(
+      "DELETE",
+      `/api/attendance/coaches/${secondSessionId}`,
+      null,
+      coachToken
+    );
+    assert.equal(coachDelDeny.status, 403);
+
+    // Admin can edit and delete a coach attendance session
+    const adminEditCoach = await request(
+      "PUT",
+      `/api/attendance/coaches/${secondSessionId}`,
+      {
+        status: "izin",
+        location: "Hotel Bwalk",
+        notes: "Koreksi admin",
+      },
+      adminToken
+    );
+    assert.equal(adminEditCoach.status, 200);
+    assert.equal(adminEditCoach.data.record.status, "izin");
+    assert.equal(adminEditCoach.data.record.location, "Hotel Bwalk");
+    assert.equal(adminEditCoach.data.record.notes, "Koreksi admin");
+
+    const adminDelCoach = await request(
+      "DELETE",
+      `/api/attendance/coaches/${secondSessionId}`,
+      null,
+      adminToken
+    );
+    assert.equal(adminDelCoach.status, 200);
+
+    const afterAdminDelCoach = await request(
+      "GET",
+      "/api/attendance/coaches?date=2026-12-12",
+      null,
+      coachToken
+    );
+    assert.equal(afterAdminDelCoach.data.records.length, 1);
+
+    // Coach creates report, student attendance & competition
     const stuRes = await request("GET", "/api/students", null, coachToken);
     const sid = stuRes.data.students[0].id;
+
+    // Student attendance: coach records, coach denied edit/delete, admin edits & deletes
+    const stuAttSave = await request(
+      "POST",
+      "/api/attendance/students",
+      {
+        date: "2026-12-12",
+        records: [{ student_id: sid, status: "hadir", notes: "Tepat waktu" }],
+      },
+      coachToken
+    );
+    assert.equal(stuAttSave.status, 200);
+
+    const stuAttList = await request(
+      "GET",
+      "/api/attendance/students?date=2026-12-12",
+      null,
+      adminToken
+    );
+    const stuAttRow = stuAttList.data.records.find((r) => r.student_id === sid);
+    assert.ok(stuAttRow?.attendance_id);
+
+    const coachEditStuDeny = await request(
+      "PUT",
+      `/api/attendance/students/${stuAttRow.attendance_id}`,
+      { status: "sakit" },
+      coachToken
+    );
+    assert.equal(coachEditStuDeny.status, 403);
+    const coachDelStuDeny = await request(
+      "DELETE",
+      `/api/attendance/students/${stuAttRow.attendance_id}`,
+      null,
+      coachToken
+    );
+    assert.equal(coachDelStuDeny.status, 403);
+
+    const adminEditStu = await request(
+      "PUT",
+      `/api/attendance/students/${stuAttRow.attendance_id}`,
+      { status: "sakit", notes: "Surat dokter menyusul" },
+      adminToken
+    );
+    assert.equal(adminEditStu.status, 200);
+    assert.equal(adminEditStu.data.record.status, "sakit");
+    assert.equal(adminEditStu.data.record.notes, "Surat dokter menyusul");
+
+    const adminDelStu = await request(
+      "DELETE",
+      `/api/attendance/students/${stuAttRow.attendance_id}`,
+      null,
+      adminToken
+    );
+    assert.equal(adminDelStu.status, 200);
+
+    const stuAttAfterDel = await request(
+      "GET",
+      "/api/attendance/students?date=2026-12-12",
+      null,
+      adminToken
+    );
+    const stuAttRowAfter = stuAttAfterDel.data.records.find(
+      (r) => r.student_id === sid
+    );
+    assert.equal(stuAttRowAfter.attendance_id, null);
+    assert.equal(stuAttRowAfter.status, null);
 
     const repRes = await request(
       "POST",

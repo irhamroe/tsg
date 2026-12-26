@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Calendar, CheckCheck, Save, Search } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Calendar, CheckCheck, Pencil, Save, Search, Trash2, X } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import { currentYm, formatMonthIndo, todayYmd } from "../lib/format";
 import type {
@@ -7,6 +7,7 @@ import type {
   StudentAttendanceRecap,
   StudentAttendanceRow,
   SwimClass,
+  User,
 } from "../types";
 import { AttendanceBadge } from "../components/StatusBadge";
 import { useAppAlert } from "../components/ModernAlertProvider";
@@ -16,8 +17,9 @@ interface LocalEntry {
   notes: string;
 }
 
-export function StudentAttendancePage() {
-  const { setToast } = useAppAlert();
+export function StudentAttendancePage({ user }: { user: User }) {
+  const { setToast, confirmDialog } = useAppAlert();
+  const isAdmin = user.role === "admin";
   const [tab, setTab] = useState<"harian" | "rekap">("harian");
   const [date, setDate] = useState(todayYmd());
   const [month, setMonth] = useState(currentYm());
@@ -29,6 +31,14 @@ export function StudentAttendancePage() {
   const [drafts, setDrafts] = useState<Record<number, LocalEntry>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editItem, setEditItem] = useState<{
+    attendance_id: number;
+    student_name: string;
+    nis: string;
+    status: AttendanceStatus;
+    notes: string;
+  } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     apiFetch<{ classes: SwimClass[] }>("/api/classes")
@@ -145,6 +155,68 @@ export function StudentAttendancePage() {
       });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editItem) return;
+    setSavingEdit(true);
+    setToast(null);
+    try {
+      await apiFetch(`/api/attendance/students/${editItem.attendance_id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          status: editItem.status,
+          notes: editItem.notes,
+        }),
+      });
+      setToast({
+        type: "ok",
+        text: `Status absensi ${editItem.student_name} berhasil diperbarui.`,
+      });
+      setEditItem(null);
+      await loadDaily();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Gagal memperbarui absensi atlet.",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleDeleteAttendance(row: StudentAttendanceRow) {
+    if (!row.attendance_id) return;
+    const confirmed = await confirmDialog({
+      title: "Hapus Data Absensi Atlet",
+      message: `Hapus catatan absensi ${row.student_name} pada tanggal ${date}?`,
+      confirmLabel: "Ya, Hapus",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+    setToast(null);
+    try {
+      await apiFetch(`/api/attendance/students/${row.attendance_id}`, {
+        method: "DELETE",
+      });
+      setToast({
+        type: "ok",
+        text: `Catatan absensi ${row.student_name} berhasil dihapus.`,
+      });
+      await loadDaily();
+    } catch (err) {
+      setToast({
+        type: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Gagal menghapus absensi atlet.",
+      });
     }
   }
 
@@ -405,6 +477,35 @@ export function StudentAttendancePage() {
                           placeholder="Catatan latihan..."
                           className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-cyan-500 sm:w-48"
                         />
+                        {isAdmin && row.attendance_id && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditItem({
+                                  attendance_id: row.attendance_id!,
+                                  student_name: row.student_name,
+                                  nis: row.nis,
+                                  status: row.status || "hadir",
+                                  notes: row.notes || "",
+                                })
+                              }
+                              title="Ubah status absensi"
+                              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAttendance(row)}
+                              title="Hapus absensi atlet"
+                              className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -476,6 +577,91 @@ export function StudentAttendancePage() {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {editItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingEdit) setEditItem(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Ubah Status Absensi Atlet
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {editItem.student_name} ({editItem.nis}) • {date}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={() => setEditItem(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                  Status Kehadiran
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(["hadir", "izin", "sakit", "alpha"] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setEditItem({ ...editItem, status: st })}
+                      className={`rounded-xl border py-2 text-xs font-bold capitalize cursor-pointer ${
+                        editItem.status === st
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                  Catatan
+                </label>
+                <input
+                  type="text"
+                  value={editItem.notes}
+                  onChange={(e) =>
+                    setEditItem({ ...editItem, notes: e.target.value })
+                  }
+                  placeholder="Catatan kehadiran..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-600"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={() => setEditItem(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingEdit ? "Menyimpan..." : "Simpan Perubahan"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

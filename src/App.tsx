@@ -203,7 +203,7 @@ function AppContent() {
         />
       )}
       {safePage === "schedules" && <SchedulesPage user={user} />}
-      {safePage === "student-attendance" && <StudentAttendancePage />}
+      {safePage === "student-attendance" && <StudentAttendancePage user={user} />}
       {safePage === "coach-attendance" && <CoachAttendancePage user={user} />}
       {safePage === "spp" && <SppPaymentPage />}
       {safePage === "coach-honor" && <CoachHonorPage />}
